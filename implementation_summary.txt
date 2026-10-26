@@ -1,0 +1,26 @@
+NSL-KDD IMPLEMENTATION SUMMARY
+
+Baseline paper implementation
+-----------------------------
+- Replicates the paper's binary intrusion-detection task using the NSL-KDD dataset.
+- Uses the merged NSL-KDD data with a random 80:20 train/test split for the paper protocol.
+- Evaluates Logistic Regression, K-Nearest Neighbors, Naive Bayes, Decision Tree, Random Forest, and SVM baselines.
+- Uses the paper-style preprocessing: categorical encoding, RobustScaler, and VIF-based feature removal.
+- Reports accuracy, precision, recall, F1 score, ROC-AUC, and confusion matrices.
+
+Novelties already implemented
+-----------------------------------------
+- Added a proposed stacking classifier combining Random Forest, Decision Tree, KNN, and Bernoulli Naive Bayes with Logistic Regression as the final estimator. This stacking model is our addition and is not part of the original paper.
+- Added evaluation using the official NSL-KDD split: train on KDDTrain+ and test on KDDTest+, including attack types not seen during training.
+- Added per-attack-type and per-family recall analysis for the official test set.
+- Added a reusable local Flask API adapter that preserves the saved model's preprocessing and validates all 34 model inputs.
+- Added an Angular frontend, backend tests, CI checks, and GitHub Pages deployment for the research prototype.
+
+Novelties planned
+-----------------------------
+- Add a multiclass attack-family model for DoS, Probe, R2L, U2R, and normal traffic.
+- Add transparent indicators showing which input features contributed to an unusual prediction.
+- Add a reviewed knowledge base for attack-family mechanisms, response guidance, and practical prevention recommendations.
+- Present prevention recommendations as advisory guidance; the model will not automatically block or remediate intrusions.
+- Study unseen-attack detection, calibration, conformal prediction, and uncertainty-based abstention.
+
