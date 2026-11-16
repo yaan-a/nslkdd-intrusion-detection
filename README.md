@@ -18,6 +18,9 @@ The replication evaluates Logistic Regression, K-Nearest Neighbors, Naive
 Bayes, Decision Tree, Random Forest, and a proposed stacking classifier. The
 reported metrics include accuracy, precision, recall, F1 score, and ROC-AUC.
 
+**Live interface (static, no predictions without the local API): https://yaan-a.github.io/nslkdd-intrusion-detection/  
+Repository: https://github.com/yaan-a/nslkdd-intrusion-detection**
+
 > **Note on the paper.** The paper compares Logistic Regression, KNN, Naive
 > Bayes, Decision Tree, Random Forest and SVM (several kernels) using a random
 > 80:20 split of the merged data. It does not include a stacking classifier.
