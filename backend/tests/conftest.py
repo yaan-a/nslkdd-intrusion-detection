@@ -7,6 +7,7 @@ import pytest
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 sys.path.insert(0, str(BACKEND_DIR))
+sys.path.insert(1, str(REPO_ROOT))  # analyze_attack_types.ATTACK_FAMILY
 
 
 def pytest_configure(config):

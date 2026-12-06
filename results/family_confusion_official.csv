@@ -1,0 +1,6 @@
+,pred_normal,pred_DoS,pred_Probe,pred_R2L,pred_U2R
+true_normal,9454,70,186,0,1
+true_DoS,1726,5706,28,0,0
+true_Probe,771,154,1496,0,0
+true_R2L,2870,0,9,4,2
+true_U2R,63,0,0,2,2

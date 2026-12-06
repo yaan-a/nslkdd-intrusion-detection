@@ -2,20 +2,26 @@
 
 Endpoints
   GET  /health   status and model information
-  POST /predict  JSON object with the 34 model features -> prediction
+  POST /predict  JSON object with the 34 model features -> binary
+                 prediction, attack family (if the family model is present)
+                 and an advisory block. The API never blocks or remediates
+                 traffic: every advisory has automated_action "none".
 
 Run from the repository root:  python backend/app.py
 """
 from flask import Flask, jsonify, request
 
+from advisory import AUTOMATED_ACTION, build_advisory
 from inference import (THRESHOLD, ValidationError, get_bundle,
-                       get_schema, predict_record)
+                       get_family_bundle, get_schema, predict_record)
 
 BUNDLE = get_bundle()
 FEATURES = list(BUNDLE["kept_features"])
 TASK = "classification"
 MODEL_NAME = (f"{BUNDLE.get('model_name', 'model')} "
               f"({BUNDLE.get('protocol', 'unknown')} protocol)")
+FAMILY_BUNDLE = get_family_bundle()
+FAMILY_MODEL_NAME = FAMILY_BUNDLE["model_name"] if FAMILY_BUNDLE else None
 DISCLAIMER = ("Research and teaching prototype only. Trained on the NSL-KDD "
               "benchmark; not validated for operational use.")
 
@@ -26,7 +32,9 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # a valid request is under 2 KB
 @app.get("/health")
 def health():
     return jsonify(status="ok", features=len(FEATURES), task=TASK,
-                   model=MODEL_NAME, threshold=THRESHOLD)
+                   model=MODEL_NAME, threshold=THRESHOLD,
+                   family_model=FAMILY_MODEL_NAME,
+                   automated_action=AUTOMATED_ACTION)
 
 
 @app.get("/schema")
@@ -51,7 +59,8 @@ def predict():
         app.logger.exception("Prediction failed")
         return jsonify(error="Prediction processing failed"), 500
 
-    result.update(task=TASK, model=MODEL_NAME, disclaimer=DISCLAIMER)
+    result.update(task=TASK, model=MODEL_NAME, disclaimer=DISCLAIMER,
+                  advisory=build_advisory(result))
     return jsonify(result)
 
 

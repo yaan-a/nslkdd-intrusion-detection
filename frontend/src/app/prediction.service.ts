@@ -25,6 +25,33 @@ export interface Schema {
   features: FeatureSpec[];
 }
 
+export type Family = 'normal' | 'DoS' | 'Probe' | 'R2L' | 'U2R';
+
+export interface FamilyPrediction {
+  prediction: Family;
+  confidence: number;
+  probabilities: Record<Family, number>;
+  model: string;
+  agrees_with_binary: boolean;
+}
+
+export interface Reference {
+  title: string;
+  url: string;
+}
+
+export interface Advisory {
+  automated_action: 'none';
+  notice: string;
+  status: string;
+  message: string;
+  family: Family | null;
+  description: string | null;
+  recommendations: string[];
+  references: Reference[];
+  review: { status: string; reviewed_by: string | null; review_date: string | null } | null;
+}
+
 export interface PredictionResponse {
   prediction: 'normal' | 'attack';
   label: number;
@@ -33,6 +60,8 @@ export interface PredictionResponse {
   warnings: string[];
   model?: string;
   disclaimer?: string;
+  family?: FamilyPrediction | null;
+  advisory?: Advisory;
 }
 
 @Injectable({ providedIn: 'root' })

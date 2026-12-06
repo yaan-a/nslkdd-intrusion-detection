@@ -21,6 +21,7 @@ export class App {
   submitting = false;
   error = '';
   result: PredictionResponse | null = null;
+  readonly families = ['normal', 'DoS', 'Probe', 'R2L', 'U2R'] as const;
   readonly deployedStatic = !['localhost', '127.0.0.1'].includes(window.location.hostname);
 
   constructor() {
