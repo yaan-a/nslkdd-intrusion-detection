@@ -440,28 +440,37 @@ uses the generated schema and public sample records in `backend/` and
   quarantines or remediates traffic.** Every advisory carries
   `"automated_action": "none"` and a notice saying so; `/health` reports the
   same. Statuses:
-  - `not_applicable`: no attack predicted.
+  - `not_applicable`: no attack predicted; no guidance.
+  - `family`: an attack family was predicted. Returns general first steps
+    for any suspected attack (`general`) and that family's description,
+    recommendations and references. `low_confidence` is true when the
+    binary model disagrees.
   - `unclassified_attack`: the binary model flags an attack but the family
-    model predicts normal, so the advice is to escalate to an analyst.
-  - `awaiting_review`: a family was predicted, but its guidance entry has not
-    been reviewed. The description and reference links are returned and the
-    recommendations are not.
-  - `reviewed`: recommendations are returned with the reviewer and the date.
+    model predicts normal. Returns the general steps, says to escalate to an
+    analyst, and adds the guidance for the most probable attack family with
+    `low_confidence: true` and its probability.
+  - `family_unavailable`: the family model is not loaded; general steps only.
+
+  Every guidance block carries `reviewed: true/false`. The interface labels
+  unreviewed text "Draft".
 
 Guidance lives in `backend/knowledge/attack_guidance.json`, one entry per
 family. Each entry has a description, recommendations, references (MITRE
 ATT&CK techniques and NIST SP 800-61 Rev. 3) and a review record. **Each
 family has 6 to 8 draft recommendations, written with AI assistance from the
-MITRE ATT&CK mitigation and detection entries and NIST SP 800-61 Rev. 3. None
-is reviewed yet, so the app does not show them.** Every item ends with its
-source, for example `[MITRE T1046, M1042]`, and each entry has
+MITRE ATT&CK mitigation and detection entries and NIST SP 800-61 Rev. 3, plus
+three general first steps from NIST SP 800-61 Rev. 3. None is reviewed yet, so
+the app shows them labelled "Draft, not yet reviewed".** Every item ends with
+its source, for example `[MITRE T1046, M1042]`, and each family entry has
 `notes_for_reviewer` about attacks that date from the 1990s.
 
 To review an entry, check each item against its source, then set
 `review.status` to `"reviewed"` and fill in `reviewed_by` and `review_date`.
-The API serves recommendations only for entries that meet all three
-conditions. `backend/tests/test_family_advisory.py` enforces this and checks
-that every item cites a source listed in its entry.
+Once all three are set, the API returns `reviewed: true` and the interface
+shows "Reviewed by … on …" instead of the draft label.
+`backend/tests/test_family_advisory.py` checks that a reviewed entry has a
+reviewer, a date and recommendations, and that every item cites a source
+listed in its entry.
 
 The Angular interface shows the family probabilities and the advisory in
 separate panels, and labels the guidance as advisory with no automated action.

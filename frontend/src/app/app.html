@@ -171,23 +171,75 @@
               <span class="section-kicker">Advisory guidance</span>
               <p class="advisory-notice"><strong>No automated action.</strong> {{ advisory.notice }}</p>
               <p>{{ advisory.message }}</p>
-              @if (advisory.description) {
-                <p><strong>{{ advisory.family }}:</strong> {{ advisory.description }}</p>
+
+              @if (advisory.general; as general) {
+                <div class="guidance-block">
+                  <div class="guidance-head">
+                    <strong>First steps for any suspected attack</strong>
+                    <span class="tag" [class.ok]="general.reviewed" [class.draft]="!general.reviewed">
+                      {{ general.reviewed ? 'Reviewed' : 'Draft' }}
+                    </span>
+                  </div>
+                  <ul>
+                    @for (item of general.recommendations; track item) {
+                      <li>{{ item }}</li>
+                    }
+                  </ul>
+                </div>
               }
-              @if (advisory.recommendations.length) {
-                <strong>Suggested steps for an analyst to consider</strong>
-                <ul>
-                  @for (item of advisory.recommendations; track item) {
-                    <li>{{ item }}</li>
+
+              @if (advisory.family) {
+                <div class="guidance-block">
+                  <div class="guidance-head">
+                    <strong>
+                      {{ advisory.low_confidence ? 'Possible family' : 'Family' }}: {{ advisory.family }}
+                      @if (advisory.low_confidence && advisory.family_probability !== null) {
+                        ({{ advisory.family_probability * 100 | number: '1.0-0' }}%)
+                      }
+                    </strong>
+                    @if (advisory.low_confidence) {
+                      <span class="tag miss">Low confidence</span>
+                    }
+                    <span class="tag" [class.ok]="advisory.reviewed" [class.draft]="!advisory.reviewed">
+                      {{ advisory.reviewed ? 'Reviewed' : 'Draft' }}
+                    </span>
+                  </div>
+                  @if (advisory.description) {
+                    <p>{{ advisory.description }}</p>
                   }
-                </ul>
-                <p class="small">Reviewed by {{ advisory.review?.reviewed_by }} on {{ advisory.review?.review_date }}.</p>
+                  @if (advisory.recommendations.length) {
+                    <ul>
+                      @for (item of advisory.recommendations; track item) {
+                        <li>{{ item }}</li>
+                      }
+                    </ul>
+                  }
+                </div>
               }
-              @if (advisory.references.length) {
+
+              @if (advisory.general || advisory.family) {
+                @if (advisory.reviewed && (!advisory.general || advisory.general.reviewed)) {
+                  <p class="small">
+                    Reviewed by {{ advisory.review?.reviewed_by }} on {{ advisory.review?.review_date }}.
+                  </p>
+                } @else {
+                  <p class="small draft-note">
+                    Draft guidance, not yet reviewed by a person. It was drafted from the sources cited after
+                    each item; check those sources before acting on it.
+                  </p>
+                }
+              }
+
+              @if (advisory.references.length || advisory.general?.references?.length) {
                 <strong>References</strong>
                 <ul>
                   @for (ref of advisory.references; track ref.url) {
                     <li><a [href]="ref.url" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a></li>
+                  }
+                  @if (!advisory.references.length) {
+                    @for (ref of advisory.general?.references ?? []; track ref.url) {
+                      <li><a [href]="ref.url" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a></li>
+                    }
                   }
                 </ul>
               }

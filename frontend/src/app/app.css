@@ -112,6 +112,11 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .advisory strong { color: var(--ink); font-size: 0.84rem; font-weight: 600; }
 .advisory-notice { background: var(--subtle); border-radius: 8px; padding: 10px 12px; }
 .advisory ul { margin: 6px 0 12px; padding-left: 18px; }
+.guidance-block { border-top: 1px solid var(--subtle); margin-top: 12px; padding-top: 12px; }
+.guidance-head { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.guidance-head strong { margin-right: 2px; }
+.tag.draft { background: #fef3c7; color: #92400e; }
+.draft-note { margin-top: 4px; }
 .advisory a { color: var(--accent); text-decoration: none; }
 .advisory a:hover { text-decoration: underline; }
 
