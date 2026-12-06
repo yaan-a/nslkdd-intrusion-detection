@@ -360,7 +360,7 @@ test records (48.1% attacks in both). VIF filtering dropped 8 features, leaving 
 
 | Model               | Accuracy | Precision | Recall | F1    | ROC-AUC | 5-fold CV acc. | Paper accuracy |
 | ------------------- | -------- | --------- | ------ | ----- | ------- | -------------- | -------------- |
-| Logistic Regression | 92.69    | 93.50     | 91.14  | 92.31 | 0.9756  | 92.54 ± 0.47   | 96.72          |
+| Logistic Regression | 92.84    | 94.04     | 90.89  | 92.44 | 0.9756  | 92.58 ± 0.51   | 96.72          |
 | K-NN                | 98.72    | 98.86     | 98.49  | 98.67 | 0.9965  | 97.64 ± 0.06   | >99            |
 | Naive Bayes         | 91.89    | 95.40     | 87.36  | 91.21 | 0.9786  | 91.87 ± 0.31   | 89.71          |
 | Decision Tree       | 99.43    | 99.37     | 99.45  | 99.41 | 0.9945  | 98.98 ± 0.19   | ~97            |
