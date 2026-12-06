@@ -17,6 +17,7 @@ same preprocessing as export_model.py to KDDTest+:
 Outputs:
   results/per_attack_recall.csv
   results/per_family_recall.csv
+  results/roc_official.png          ROC curve of this model on KDDTest+
 
 Run from the repository root:  python analyze_attack_types.py
 """
@@ -83,6 +84,32 @@ def load_official_frames(train_path, test_path, merged_path):
         f"{train_path} and {test_path}, or a merged file with a "
         f"'source_file' column at {merged_path}."
     )
+
+
+def save_roc(y, proba, model_name, path):
+    """ROC curve of the official-protocol model on KDDTest+."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.metrics import roc_auc_score, roc_curve
+
+    fpr, tpr, _ = roc_curve(y, proba)
+    auc = roc_auc_score(y, proba)
+    fig, ax = plt.subplots(figsize=(5, 4.2))
+    ax.plot(fpr, tpr, color="#257de0", linewidth=2,
+            label=f"{model_name} (AUC = {auc:.4f})")
+    ax.plot([0, 1], [0, 1], color="#999999", linewidth=1, linestyle="--",
+            label="Chance")
+    ax.set_xlabel("False positive rate")
+    ax.set_ylabel("True positive rate")
+    ax.set_title("ROC curve, official protocol (KDDTest+)")
+    ax.legend(loc="lower right", frameon=False)
+    ax.grid(color="#e6e6e6", linewidth=0.6)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 
 def main():
@@ -212,6 +239,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     per_type.to_csv(out_dir / "per_attack_recall.csv", index=False)
     per_family.to_csv(out_dir / "per_family_recall.csv", index=False)
+    save_roc(y, proba, bundle.get("model_name", "model"), out_dir / "roc_official.png")
 
     print(f"\nSum of n_records = {per_type['n_records'].sum():,}   "
           f"n_detected = {per_type['n_detected'].sum():,}   "
