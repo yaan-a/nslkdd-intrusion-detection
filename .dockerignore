@@ -1,0 +1,14 @@
+# Used by the backend image, whose build context is the repository root.
+# Allow-list: send only what the image needs.
+*
+!backend/
+!model/nslkdd_model.pkl
+!model/nslkdd_family_model.pkl
+
+# ...and never these, even inside backend/
+backend/tests/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.env
+**/.env.*
