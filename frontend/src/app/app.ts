@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PredictionService, FeatureSpec, PredictionResponse, Schema } from './prediction.service';
+import { PredictionService, FeatureSpec, PredictionResponse, RandomSample, Schema } from './prediction.service';
 
 @Component({
   imports: [CommonModule, FormsModule],
@@ -16,6 +16,8 @@ export class App {
   schema: Schema | null = null;
   values: Record<string, string | number | null> = {};
   examples: Record<string, Record<string, string | number>> = {};
+  randomSamples: RandomSample[] = [];
+  loadedSample: RandomSample | null = null;
   serviceSearch = '';
   loading = true;
   submitting = false;
@@ -43,9 +45,19 @@ export class App {
         this.changeDetector.detectChanges();
       },
     });
+    this.loadRandomPool();
     this.predictionService.loadExamples().subscribe({
       next: examples => {
         this.examples = examples;
+        this.changeDetector.detectChanges();
+      },
+    });
+  }
+
+  private loadRandomPool() {
+    this.predictionService.loadRandomSamples().subscribe({
+      next: samples => {
+        this.randomSamples = samples;
         this.changeDetector.detectChanges();
       },
     });
@@ -77,6 +89,21 @@ export class App {
     const example = this.examples[name];
     if (!example) return;
     this.values = { ...example };
+    this.loadedSample = null;
+    this.result = null;
+    this.error = '';
+  }
+
+  loadRandom() {
+    if (!this.randomSamples.length) return;
+    let next = this.randomSamples[Math.floor(Math.random() * this.randomSamples.length)];
+    if (this.randomSamples.length > 1) {
+      while (next === this.loadedSample) {
+        next = this.randomSamples[Math.floor(Math.random() * this.randomSamples.length)];
+      }
+    }
+    this.values = { ...next.record };
+    this.loadedSample = next;
     this.result = null;
     this.error = '';
   }

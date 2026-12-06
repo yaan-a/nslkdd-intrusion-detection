@@ -47,6 +47,8 @@ h2 { color: var(--ink); font-size: 1.05rem; font-weight: 600; letter-spacing: -0
 .button.primary:hover:not(:disabled) { background: #3f3f46; }
 .button.secondary, .button.dark { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .button.secondary:hover, .button.dark:hover { background: var(--subtle); }
+.button.accent { background: var(--accent); color: #fff; }
+.button.accent:hover:not(:disabled) { background: #4338ca; }
 
 /* Form */
 .workspace { align-items: start; display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) 320px; }
@@ -86,6 +88,12 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .result.normal h2 { color: var(--normal); }
 .result .probability { color: var(--ink) !important; font-size: 2.2rem; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -0.03em; line-height: 1; margin-bottom: 8px; }
 .result p { font-size: 0.84rem; }
+.truth { border-top: 1px solid var(--subtle); margin: 12px 0 0; padding-top: 12px; }
+.truth strong { color: var(--ink); font-weight: 600; }
+.tag { border-radius: 999px; font-size: 0.7rem; font-weight: 600; margin-left: 6px; padding: 2px 8px; white-space: nowrap; }
+.tag.ok { background: #dcfce7; color: #166534; }
+.tag.miss { background: #fee2e2; color: #991b1b; }
+.sample-label strong { color: var(--ink); }
 .warnings { border-top: 1px solid var(--subtle); color: var(--muted); font-size: 0.8rem; margin-top: 16px; padding-top: 14px; }
 .warnings strong { color: var(--ink); font-weight: 600; }
 .warnings p { margin: 4px 0 0; }

@@ -52,6 +52,12 @@ export interface Advisory {
   review: { status: string; reviewed_by: string | null; review_date: string | null } | null;
 }
 
+export interface RandomSample {
+  attack_type: string;
+  family: Family;
+  record: Record<string, string | number>;
+}
+
 export interface PredictionResponse {
   prediction: 'normal' | 'attack';
   label: number;
@@ -101,6 +107,22 @@ export class PredictionService {
         subscriber.next({ normal, attack });
         subscriber.complete();
       }).catch(error => subscriber.error(error));
+    });
+  }
+
+  loadRandomSamples(): Observable<RandomSample[]> {
+    return new Observable(subscriber => {
+      fetch(this.assetUrl('random_samples.json'))
+        .then(response => response.json())
+        .then((pool: { features: string[]; samples: { attack_type: string; family: Family; values: (string | number)[] }[] }) => {
+          subscriber.next(pool.samples.map(sample => ({
+            attack_type: sample.attack_type,
+            family: sample.family,
+            record: Object.fromEntries(pool.features.map((name, i) => [name, sample.values[i]])),
+          })));
+          subscriber.complete();
+        })
+        .catch(error => subscriber.error(error));
     });
   }
 
