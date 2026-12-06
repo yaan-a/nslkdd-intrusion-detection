@@ -450,13 +450,18 @@ uses the generated schema and public sample records in `backend/` and
 
 Guidance lives in `backend/knowledge/attack_guidance.json`, one entry per
 family. Each entry has a description, recommendations, references (MITRE
-ATT&CK techniques and NIST SP 800-61 Rev. 3) and a review record. **The
-recommendation lists are currently empty and no entry is reviewed.** To add
-guidance, write each recommendation from a cited source, have someone with
-security knowledge check it, then set `review.status` to `"reviewed"` and fill
-in `reviewed_by` and `review_date`. The API serves recommendations only for
-entries that meet all three conditions, and `backend/tests/test_family_advisory.py`
-enforces this.
+ATT&CK techniques and NIST SP 800-61 Rev. 3) and a review record. **Each
+family has 6 to 8 draft recommendations, written with AI assistance from the
+MITRE ATT&CK mitigation and detection entries and NIST SP 800-61 Rev. 3. None
+is reviewed yet, so the app does not show them.** Every item ends with its
+source, for example `[MITRE T1046, M1042]`, and each entry has
+`notes_for_reviewer` about attacks that date from the 1990s.
+
+To review an entry, check each item against its source, then set
+`review.status` to `"reviewed"` and fill in `reviewed_by` and `review_date`.
+The API serves recommendations only for entries that meet all three
+conditions. `backend/tests/test_family_advisory.py` enforces this and checks
+that every item cites a source listed in its entry.
 
 The Angular interface shows the family probabilities and the advisory in
 separate panels, and labels the guidance as advisory with no automated action.
