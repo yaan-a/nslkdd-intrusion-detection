@@ -84,7 +84,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .result h2 { margin-bottom: 10px; }
 .result.attack h2 { color: var(--attack); }
 .result.normal h2 { color: var(--normal); }
-.probability { color: var(--ink) !important; font-size: 2.2rem; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -0.03em; line-height: 1; margin-bottom: 8px; }
+.result .probability { color: var(--ink) !important; font-size: 2.2rem; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -0.03em; line-height: 1; margin-bottom: 8px; }
 .result p { font-size: 0.84rem; }
 .warnings { border-top: 1px solid var(--subtle); color: var(--muted); font-size: 0.8rem; margin-top: 16px; padding-top: 14px; }
 .warnings strong { color: var(--ink); font-weight: 600; }
