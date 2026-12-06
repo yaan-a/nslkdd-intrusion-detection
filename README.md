@@ -443,7 +443,7 @@ uses the generated schema and public sample records in `backend/` and
   - `not_applicable`: no attack predicted; no guidance.
   - `family`: an attack family was predicted. Returns general first steps
     for any suspected attack (`general`) and that family's description,
-    recommendations and references. `low_confidence` is true when the
+    `act_now` steps, `prevent` steps and references. `low_confidence` is true when the
     binary model disagrees.
   - `unclassified_attack`: the binary model flags an attack but the family
     model predicts normal. Returns the general steps, says to escalate to an
@@ -455,9 +455,12 @@ uses the generated schema and public sample records in `backend/` and
   unreviewed text "Draft".
 
 Guidance lives in `backend/knowledge/attack_guidance.json`, one entry per
-family. Each entry has a description, recommendations, references (MITRE
-ATT&CK techniques and NIST SP 800-61 Rev. 3) and a review record. **Each
-family has 6 to 8 draft recommendations, written with AI assistance from the
+family. Each entry has a description, two lists of steps, references (MITRE
+ATT&CK techniques and NIST SP 800-61 Rev. 3) and a review record. The steps
+are split into `act_now` (what to do while an attack is suspected or under
+way) and `prevent` (hardening and preparation so it does not happen again).
+The interface shows them under **Act now** and **Prevent in future**. **Each
+family has 6 to 8 draft steps, written with AI assistance from the
 MITRE ATT&CK mitigation and detection entries and NIST SP 800-61 Rev. 3, plus
 three general first steps from NIST SP 800-61 Rev. 3. None is reviewed yet, so
 the app shows them labelled "Draft, not yet reviewed".** Every item ends with

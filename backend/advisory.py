@@ -7,7 +7,9 @@ with automated_action = "none".
 Guidance comes from backend/knowledge/attack_guidance.json:
   - "general": first steps for any suspected attack, shown whenever either
     model flags an attack.
-  - "families": steps per attack family (DoS, Probe, R2L, U2R).
+  - "families": per attack family (DoS, Probe, R2L, U2R), "act_now" (what to
+    do while an attack is suspected or under way) and "prevent" (hardening and
+    preparation so it does not happen again).
 
 Entries are served whether or not a person has reviewed them, but each block
 carries "reviewed": true/false so the interface can label unreviewed text as a
@@ -65,7 +67,8 @@ def _base(status, message, attack_suspected):
         "family_probability": None,
         "low_confidence": False,
         "description": None,
-        "recommendations": [],
+        "act_now": [],
+        "prevent": [],
         "references": [],
         "reviewed": False,
         "review": None,
@@ -80,7 +83,8 @@ def _add_family(advisory, family_name):
     advisory.update(
         family=family_name,
         description=entry["description"],
-        recommendations=list(entry["recommendations"]),
+        act_now=list(entry["act_now"]),
+        prevent=list(entry["prevent"]),
         references=list(entry["references"]),
         reviewed=is_reviewed(entry),
         review=dict(entry["review"]),

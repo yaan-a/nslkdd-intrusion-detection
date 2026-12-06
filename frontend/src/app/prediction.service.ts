@@ -63,7 +63,8 @@ export interface Advisory {
   family_probability: number | null;
   low_confidence: boolean;
   description: string | null;
-  recommendations: string[];
+  act_now: string[];
+  prevent: string[];
   references: Reference[];
   reviewed: boolean;
   review: Review | null;

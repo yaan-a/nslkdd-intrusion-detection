@@ -117,6 +117,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .guidance-head strong { margin-right: 2px; }
 .tag.draft { background: #fef3c7; color: #92400e; }
 .draft-note { margin-top: 4px; }
+.step-heading { border-left: 3px solid; color: var(--ink); font-size: 0.78rem; font-weight: 650; letter-spacing: 0.04em; margin: 14px 0 6px; padding-left: 8px; text-transform: uppercase; }
+.step-heading.now { border-color: var(--attack); }
+.step-heading.prevent { border-color: var(--accent); }
 .advisory a { color: var(--accent); text-decoration: none; }
 .advisory a:hover { text-decoration: underline; }
 
