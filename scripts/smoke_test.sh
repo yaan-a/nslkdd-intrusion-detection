@@ -7,7 +7,10 @@ set -euo pipefail
 
 BACKEND_URL="${BACKEND_URL:-http://localhost:5000}"
 FRONTEND_URL="${FRONTEND_URL:-http://localhost:4200}"
-PYTHON="${PYTHON:-python3}"
+# python3 on Linux/macOS; on Windows (Git Bash) it is usually just "python".
+if [ -z "${PYTHON:-}" ]; then
+  if python3 -c "" >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
+fi
 
 echo "1. Backend health: $BACKEND_URL/health"
 curl -fsS "$BACKEND_URL/health" | "$PYTHON" -c '
