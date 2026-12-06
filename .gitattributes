@@ -1,0 +1,8 @@
+# Files that run inside Linux (bash, Docker, nginx) must keep LF line endings,
+# even on Windows clones with core.autocrlf=true.
+*.sh             text eol=lf
+Dockerfile       text eol=lf
+*.dockerignore   text eol=lf
+.dockerignore    text eol=lf
+nginx.conf       text eol=lf
+compose.yaml     text eol=lf
