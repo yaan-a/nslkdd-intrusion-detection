@@ -83,3 +83,15 @@ def test_adapter_reproduces_official_confusion_matrix(kddtest_frame):
     }
     assert found == bundle["metrics"]["confusion_matrix"]
     assert found == {"tn": 9432, "fp": 279, "fn": 4601, "tp": 8232}
+
+
+def test_random_sample_pool_matches_schema():
+    """Every record behind the form's "Load random record" button is valid."""
+    path = BACKEND_DIR.parent / "frontend" / "public" / "assets" / "random_samples.json"
+    pool = json.loads(path.read_text(encoding="utf-8"))
+    assert pool["features"] == feature_names()
+    families = {s["family"] for s in pool["samples"]}
+    assert families == {"normal", "DoS", "Probe", "R2L", "U2R"}
+    for sample in pool["samples"]:
+        record = dict(zip(pool["features"], sample["values"]))
+        validate_record(record)

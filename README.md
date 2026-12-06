@@ -461,6 +461,12 @@ enforces this.
 The Angular interface shows the family probabilities and the advisory in
 separate panels, and labels the guidance as advisory with no automated action.
 
+**Load random record** fills the form with a real `KDDTest+` record from a
+fixed pool of 200 (40 per family, seed 42), stored in
+`frontend/public/assets/random_samples.json` and created by
+`python backend/make_random_samples.py`. The record's true attack type is shown
+next to the prediction, so you can see both correct results and misses.
+
 ### CI and GitHub Pages
 
 `.github/workflows/ci.yml` runs the backend tests and Angular production build.

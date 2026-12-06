@@ -16,7 +16,7 @@
     <section class="toolbar panel">
       <div>
         <span class="section-kicker">Start with a known record</span>
-        <p>These examples come from the public NSL-KDD test data.</p>
+        <p>Records come from the public NSL-KDD test data. Random picks are drawn evenly from all five families.</p>
       </div>
       <div class="actions">
         <button type="button" class="button secondary" (click)="loadExample('normal')">
@@ -25,8 +25,24 @@
         <button type="button" class="button dark" (click)="loadExample('attack')">
           Load detected attack
         </button>
+        <button
+          type="button"
+          class="button accent"
+          (click)="loadRandom()"
+          [disabled]="!randomSamples.length"
+        >
+          Load random record
+        </button>
       </div>
     </section>
+
+    @if (loadedSample) {
+      <section class="alert notice sample-label" role="status">
+        Random record loaded. True label in the dataset:
+        <strong>{{ loadedSample.attack_type }}</strong>
+        ({{ loadedSample.family }}). Editing fields means this label no longer applies.
+      </section>
+    }
 
     @if (deployedStatic) {
       <section class="alert notice" role="status">
@@ -111,6 +127,16 @@
             <h2>{{ result.prediction === 'attack' ? 'Likely attack' : 'Likely normal' }}</h2>
             <p class="probability">{{ result.probabilities[1] * 100 | number: '1.1-1' }}%</p>
             <p>Attack probability at a decision threshold of {{ result.threshold }}.</p>
+            @if (loadedSample) {
+              <p class="truth">
+                Actual: <strong>{{ loadedSample.attack_type }}</strong> ({{ loadedSample.family }})
+                @if ((loadedSample.family === 'normal') === (result.label === 0)) {
+                  <span class="tag ok">binary correct</span>
+                } @else {
+                  <span class="tag miss">binary wrong</span>
+                }
+              </p>
+            }
             @if (result.warnings.length) {
               <div class="warnings">
                 <strong>Outside training range</strong>
