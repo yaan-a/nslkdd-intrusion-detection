@@ -1,0 +1,39 @@
+name: Docker build and smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker:
+    name: Build images and test the running stack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate compose.yaml
+        run: docker compose config --quiet
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start the stack and wait until healthy
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Show container status
+        run: docker compose ps
+
+      - name: Smoke test (health, frontend, predictions through nginx)
+        run: bash scripts/smoke_test.sh
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down
