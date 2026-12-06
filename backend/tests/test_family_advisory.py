@@ -72,7 +72,7 @@ def test_knowledge_base_has_every_attack_family():
     families = get_knowledge()["families"]
     assert set(families) == set(ATTACK_FAMILIES)
     for name, entry in families.items():
-        for field in ("name", "description", "recommendations", "references", "review"):
+        for field in ("name", "description", "act_now", "prevent", "references", "review"):
             assert field in entry, f"{name} lacks {field}"
         assert entry["references"], f"{name} has no references"
         for ref in entry["references"]:
@@ -83,7 +83,7 @@ def test_reviewed_entries_have_reviewer_date_and_content():
     for name, entry in get_knowledge()["families"].items():
         if entry["review"]["status"] == "reviewed":
             assert is_reviewed(entry), f"{name}: reviewer and date required"
-            assert entry["recommendations"], f"{name}: reviewed but empty"
+            assert entry["act_now"] and entry["prevent"], f"{name}: reviewed but empty"
 
 
 # --- advisory behaviour ----------------------------------------------------------
@@ -108,7 +108,8 @@ def test_every_advisory_is_advisory_only(result):
 def test_normal_prediction_has_no_guidance():
     block = build_advisory(_result(0, "normal"))
     assert block["status"] == "not_applicable"
-    assert block["recommendations"] == [] and block["references"] == []
+    assert block["act_now"] == [] and block["prevent"] == []
+    assert block["references"] == []
     assert block["general"] is None
 
 
@@ -128,7 +129,7 @@ def test_unclassified_attack_gets_most_likely_family_guidance():
     assert block["family"] == "DoS"
     assert block["low_confidence"] is True
     assert abs(block["family_probability"] - 0.34) < 1e-9
-    assert block["recommendations"]
+    assert block["act_now"] and block["prevent"]
     assert "DoS (34%)" in block["message"]
 
 
@@ -147,7 +148,8 @@ def test_family_predicted_but_binary_normal_is_flagged():
 
 def _patched_knowledge(monkeypatch, review):
     knowledge = copy.deepcopy(get_knowledge())
-    knowledge["families"]["DoS"]["recommendations"] = ["Example step [source 1]"]
+    knowledge["families"]["DoS"]["act_now"] = ["Example step [source 1]"]
+    knowledge["families"]["DoS"]["prevent"] = ["Example prevention [source 1]"]
     knowledge["families"]["DoS"]["review"] = review
     monkeypatch.setattr(advisory, "get_knowledge", lambda: knowledge)
 
@@ -162,7 +164,8 @@ def test_unreviewed_recommendations_are_served_as_drafts(monkeypatch, review):
     _patched_knowledge(monkeypatch, review)
     block = build_advisory(_result(1, "DoS"))
     assert block["status"] == "family"
-    assert block["recommendations"] == ["Example step [source 1]"]
+    assert block["act_now"] == ["Example step [source 1]"]
+    assert block["prevent"] == ["Example prevention [source 1]"]
     assert block["reviewed"] is False
     assert block["references"]
 
@@ -173,7 +176,8 @@ def test_reviewed_recommendations_are_served(monkeypatch):
                                      "review_date": "2026-12-01"})
     block = build_advisory(_result(1, "DoS"))
     assert block["reviewed"] is True
-    assert block["recommendations"] == ["Example step [source 1]"]
+    assert block["act_now"] == ["Example step [source 1]"]
+    assert block["prevent"] == ["Example prevention [source 1]"]
     assert block["automated_action"] == "none"
 
 
@@ -199,7 +203,8 @@ def test_every_recommendation_cites_a_listed_source():
     entries = dict(knowledge["families"], general=knowledge["general"])
     for name, entry in entries.items():
         titles = " ".join(ref["title"] for ref in entry["references"])
-        for item in entry["recommendations"]:
+        items = entry.get("recommendations", []) + entry.get("act_now", []) + entry.get("prevent", [])
+        for item in items:
             match = re.search(r"\[([^\]]+)\]$", item)
             assert match, f"{name}: no [source] at the end of: {item}"
             source = match.group(1)
@@ -207,3 +212,10 @@ def test_every_recommendation_cites_a_listed_source():
                 assert technique in titles, f"{name}: {technique} not in references"
             if "NIST" in source:
                 assert "NIST SP 800-61" in titles
+
+
+def test_every_family_has_act_now_and_prevent_steps():
+    for name, entry in get_knowledge()["families"].items():
+        assert entry["act_now"], f"{name}: no act-now steps"
+        assert entry["prevent"], f"{name}: no prevention steps"
+        assert "recommendations" not in entry, f"{name}: use act_now / prevent"

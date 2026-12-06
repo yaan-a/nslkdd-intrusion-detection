@@ -207,9 +207,18 @@
                   @if (advisory.description) {
                     <p>{{ advisory.description }}</p>
                   }
-                  @if (advisory.recommendations.length) {
+                  @if (advisory.act_now.length) {
+                    <h3 class="step-heading now">Act now</h3>
                     <ul>
-                      @for (item of advisory.recommendations; track item) {
+                      @for (item of advisory.act_now; track item) {
+                        <li>{{ item }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (advisory.prevent.length) {
+                    <h3 class="step-heading prevent">Prevent in future</h3>
+                    <ul>
+                      @for (item of advisory.prevent; track item) {
                         <li>{{ item }}</li>
                       }
                     </ul>
