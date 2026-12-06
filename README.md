@@ -1,8 +1,12 @@
 # NSL-KDD Intrusion Detection
 
 This project replicates the paper _Machine learning-based intrusion detection
-framework using NSL-KDD dataset_, published in **Discover Artificial
-Intelligence** by Springer Nature in 2026. The paper is fully open access:
+framework using NSL-KDD dataset_ by Antony et al., published in **Discover
+Artificial Intelligence** by Springer Nature in 2026. The paper is open access
+under a Creative Commons Attribution 4.0 (CC BY 4.0) licence. This repository
+is an independent student replication and extension; it is not affiliated with
+or endorsed by the paper's authors. Full citations are in
+[Citation and credits](#citation-and-credits).
 
 - Paper: <https://link.springer.com/article/10.1007/s44163-026-01930-9>
 - Dataset: NSL-KDD
@@ -371,7 +375,36 @@ NSL-KDD is an older benchmark and does not represent modern encrypted, cloud or
 IoT traffic. Results here are benchmark-level performance, not real-world
 deployment performance.
 
+## Citation and credits
+
+**Replicated paper.** A. Antony, S. Thaseen, A. Alashetty, B. Veronica,
+S. Kumar, R. K. Khan, P. Geethanjali, S. Sharma and K. Sekhar, "Machine
+learning-based intrusion detection framework using NSL-KDD dataset,"
+_Discover Artificial Intelligence_, vol. 6, art. 953, 2026.
+DOI: [10.1007/s44163-026-01930-9](https://doi.org/10.1007/s44163-026-01930-9).
+Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+This repository re-implements the paper's method from its description. No text,
+figures or tables are copied from it; values labelled "Paper accuracy" are
+cited from the paper, and every other result was produced by this repository's
+code. The stacking model, the official-protocol evaluation and everything in
+the full-stack application are this project's additions, not the authors'
+work.
+
+**Dataset.** NSL-KDD, Canadian Institute for Cybersecurity, University of New
+Brunswick (<https://www.unb.ca/cic/datasets/nsl.html>). The copies in `data/`
+are redistributed under the dataset's terms, which allow redistribution
+provided the dataset and the following paper are cited:
+
+> M. Tavallaee, E. Bagheri, W. Lu and A. A. Ghorbani, "A Detailed Analysis of
+> the KDD CUP 99 Data Set," _Proceedings of the 2009 IEEE Symposium on
+> Computational Intelligence for Security and Defense Applications (CISDA)_,
+> 2009. <https://ieeexplore.ieee.org/document/5356528>
+
+NSL-KDD is derived from the KDD Cup 1999 data, which comes from the 1998 DARPA
+Intrusion Detection Evaluation by MIT Lincoln Laboratory. The UNB page now
+says the files are no longer downloadable there; the Kaggle mirror linked
+above is an alternative source.
+
 ## Contributors
 
 - Original author: yaan-a
-- Collaborator: _Collaborator Name_
