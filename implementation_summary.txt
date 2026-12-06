@@ -15,12 +15,12 @@ Novelties already implemented
 - Added per-attack-type and per-family recall analysis for the official test set.
 - Added a reusable local Flask API adapter that preserves the saved model's preprocessing and validates all 34 model inputs.
 - Added an Angular frontend, backend tests, CI checks, and GitHub Pages deployment for the research prototype.
+- Added a multiclass attack-family model (normal, DoS, Probe, R2L, U2R): a class-weighted Random Forest trained on KDDTrain+ only, reusing the binary model's preprocessing. Official KDDTest+ result: 73.9% accuracy, 48.0% macro-F1; DoS and Probe are recognised for attack types seen in training, while R2L and U2R are rarely recognised. The API and frontend show the family next to the binary prediction.
+- Added advisory guidance to every prediction: the API states "automated_action": "none" and the system never blocks or remediates traffic. Per-family guidance (backend/knowledge/attack_guidance.json) is served only after a named reviewer approves it; until then only descriptions and references (MITRE ATT&CK, NIST SP 800-61 Rev. 3) are shown.
 
 Novelties planned
 -----------------------------
-- Add a multiclass attack-family model for DoS, Probe, R2L, U2R, and normal traffic.
 - Add transparent indicators showing which input features contributed to an unusual prediction.
-- Add a reviewed knowledge base for attack-family mechanisms, response guidance, and practical prevention recommendations.
-- Present prevention recommendations as advisory guidance; the model will not automatically block or remediate intrusions.
+- Write and review the knowledge-base recommendations for each attack family (the structure, review gate and references are in place).
 - Study unseen-attack detection, calibration, conformal prediction, and uncertainty-based abstention.
 

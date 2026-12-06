@@ -112,6 +112,21 @@ input:focus, select:focus { border-color: var(--teal); outline: 3px solid rgba(8
 .probability { color: var(--ink) !important; font-size: 2.6rem; font-weight: 800; line-height: 1; margin-bottom: 12px; }
 .warnings { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; margin-top: 20px; padding-top: 15px; }
 .warnings p { margin: 6px 0 0; }
+.family, .advisory { padding: 24px; }
+.family p, .advisory p, .advisory li { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+.family h2 { margin-bottom: 8px; }
+.bars { display: grid; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
+.bars li { align-items: center; color: var(--muted); display: grid; font-size: 0.8rem; gap: 8px; grid-template-columns: 52px 1fr 38px; }
+.bars li.top { color: var(--ink); font-weight: 800; }
+.bar { background: #edf1ef; border-radius: 3px; height: 8px; overflow: hidden; }
+.bar span { background: var(--teal); display: block; height: 100%; }
+.bars li.top .bar span { background: var(--orange); }
+.disagree { color: #8e321d !important; font-weight: 700; }
+.small { font-size: 0.76rem !important; }
+.advisory { border-left: 5px solid #a5b0ae; }
+.advisory-notice { background: #f3f5f4; border-radius: 4px; color: var(--ink) !important; padding: 10px 12px; }
+.advisory ul { margin: 6px 0 14px; padding-left: 18px; }
+.advisory a { color: var(--teal-dark); }
 .note { border-left: 3px solid #a5b0ae; padding: 2px 0 2px 15px; }
 .note strong { color: var(--ink); }
 .note p { font-size: 0.84rem; margin: 8px 0 0; }

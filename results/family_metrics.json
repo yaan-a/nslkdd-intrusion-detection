@@ -1,0 +1,251 @@
+{
+  "model_name": "Random Forest attack-family model",
+  "model_settings": {
+    "n_estimators": 200,
+    "class_weight": "balanced_subsample",
+    "random_state": 42
+  },
+  "classes": [
+    "normal",
+    "DoS",
+    "Probe",
+    "R2L",
+    "U2R"
+  ],
+  "training_class_counts": {
+    "normal": 67343,
+    "DoS": 45927,
+    "Probe": 11656,
+    "R2L": 995,
+    "U2R": 52
+  },
+  "train_holdout": {
+    "rows": 25195,
+    "accuracy": 99.9,
+    "macro_f1": 97.47,
+    "per_class": {
+      "normal": {
+        "precision": 99.84,
+        "recall": 99.96,
+        "f1": 99.9,
+        "support": 13469
+      },
+      "DoS": {
+        "precision": 99.97,
+        "recall": 99.98,
+        "f1": 99.97,
+        "support": 9186
+      },
+      "Probe": {
+        "precision": 100.0,
+        "recall": 99.57,
+        "f1": 99.79,
+        "support": 2331
+      },
+      "R2L": {
+        "precision": 99.48,
+        "recall": 95.98,
+        "f1": 97.7,
+        "support": 199
+      },
+      "U2R": {
+        "precision": 90.0,
+        "recall": 90.0,
+        "f1": 90.0,
+        "support": 10
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "normal",
+        "DoS",
+        "Probe",
+        "R2L",
+        "U2R"
+      ],
+      "rows_are": "true family",
+      "columns_are": "predicted family",
+      "matrix": [
+        [
+          13464,
+          3,
+          0,
+          1,
+          1
+        ],
+        [
+          2,
+          9184,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          0,
+          2321,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          191,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          9
+        ]
+      ]
+    }
+  },
+  "official": {
+    "rows": 22544,
+    "accuracy": 73.91,
+    "macro_f1": 48.04,
+    "per_class": {
+      "normal": {
+        "precision": 63.52,
+        "recall": 97.35,
+        "f1": 76.88,
+        "support": 9711
+      },
+      "DoS": {
+        "precision": 96.22,
+        "recall": 76.49,
+        "f1": 85.23,
+        "support": 7460
+      },
+      "Probe": {
+        "precision": 87.03,
+        "recall": 61.79,
+        "f1": 72.27,
+        "support": 2421
+      },
+      "R2L": {
+        "precision": 66.67,
+        "recall": 0.14,
+        "f1": 0.28,
+        "support": 2885
+      },
+      "U2R": {
+        "precision": 40.0,
+        "recall": 2.99,
+        "f1": 5.56,
+        "support": 67
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "normal",
+        "DoS",
+        "Probe",
+        "R2L",
+        "U2R"
+      ],
+      "rows_are": "true family",
+      "columns_are": "predicted family",
+      "matrix": [
+        [
+          9454,
+          70,
+          186,
+          0,
+          1
+        ],
+        [
+          1726,
+          5706,
+          28,
+          0,
+          0
+        ],
+        [
+          771,
+          154,
+          1496,
+          0,
+          0
+        ],
+        [
+          2870,
+          0,
+          9,
+          4,
+          2
+        ],
+        [
+          63,
+          0,
+          0,
+          2,
+          2
+        ]
+      ]
+    },
+    "recall_by_seen_type": {
+      "DoS": {
+        "not_in_training": {
+          "records": 1719,
+          "attack_types": 5,
+          "recall": 0.0,
+          "flagged_as_any_attack": 0.47
+        },
+        "seen_in_training": {
+          "records": 5741,
+          "attack_types": 6,
+          "recall": 99.39,
+          "flagged_as_any_attack": 99.74
+        }
+      },
+      "Probe": {
+        "not_in_training": {
+          "records": 1315,
+          "attack_types": 2,
+          "recall": 29.73,
+          "flagged_as_any_attack": 41.37
+        },
+        "seen_in_training": {
+          "records": 1106,
+          "attack_types": 4,
+          "recall": 99.91,
+          "flagged_as_any_attack": 100.0
+        }
+      },
+      "R2L": {
+        "not_in_training": {
+          "records": 686,
+          "attack_types": 7,
+          "recall": 0.0,
+          "flagged_as_any_attack": 1.46
+        },
+        "seen_in_training": {
+          "records": 2199,
+          "attack_types": 6,
+          "recall": 0.18,
+          "flagged_as_any_attack": 0.23
+        }
+      },
+      "U2R": {
+        "not_in_training": {
+          "records": 30,
+          "attack_types": 3,
+          "recall": 3.33,
+          "flagged_as_any_attack": 6.67
+        },
+        "seen_in_training": {
+          "records": 37,
+          "attack_types": 4,
+          "recall": 2.7,
+          "flagged_as_any_attack": 5.41
+        }
+      }
+    }
+  },
+  "scikit_learn": "1.9.1"
+}
