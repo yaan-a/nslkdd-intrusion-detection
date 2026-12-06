@@ -408,4 +408,3 @@ above is an alternative source.
 ## Contributors
 
 - Original author: yaan-a
-- Collaborator: _Collaborator Name_
