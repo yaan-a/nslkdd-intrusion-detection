@@ -21,6 +21,6 @@ Novelties already implemented
 Novelties planned
 -----------------------------
 - Add transparent indicators showing which input features contributed to an unusual prediction.
-- Write and review the knowledge-base recommendations for each attack family (the structure, review gate and references are in place).
+- Review the drafted knowledge-base recommendations for each attack family (6 to 8 per family, sourced from MITRE ATT&CK and NIST SP 800-61 Rev. 3); they are shown in the app once a named reviewer approves them.
 - Study unseen-attack detection, calibration, conformal prediction, and uncertainty-based abstention.
 

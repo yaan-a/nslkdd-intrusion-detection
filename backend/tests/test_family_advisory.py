@@ -167,3 +167,18 @@ def test_predict_returns_family_and_advisory(client):
     assert body["family"]["prediction"] == "DoS"
     assert body["advisory"]["automated_action"] == "none"
     assert body["advisory"]["family"] == "DoS"
+
+
+def test_every_recommendation_cites_a_listed_source():
+    """Each item ends with [source]; MITRE technique IDs must be in references."""
+    import re
+    for name, entry in get_knowledge()["families"].items():
+        titles = " ".join(ref["title"] for ref in entry["references"])
+        for item in entry["recommendations"]:
+            match = re.search(r"\[([^\]]+)\]$", item)
+            assert match, f"{name}: no [source] at the end of: {item}"
+            source = match.group(1)
+            for technique in re.findall(r"\bT\d{4}\b", source):
+                assert technique in titles, f"{name}: {technique} not in references"
+            if "NIST" in source:
+                assert "NIST SP 800-61" in titles
