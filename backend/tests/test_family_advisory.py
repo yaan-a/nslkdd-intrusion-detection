@@ -109,18 +109,39 @@ def test_normal_prediction_has_no_guidance():
     block = build_advisory(_result(0, "normal"))
     assert block["status"] == "not_applicable"
     assert block["recommendations"] == [] and block["references"] == []
+    assert block["general"] is None
 
 
 def test_models_disagree_attack_without_family_escalates():
     block = build_advisory(_result(1, "normal", agrees=False))
     assert block["status"] == "unclassified_attack"
-    assert "escalate" in block["message"]
-    assert block["recommendations"] == []
+    assert "Escalate" in block["message"]
+    assert block["general"]["recommendations"]
+
+
+def test_unclassified_attack_gets_most_likely_family_guidance():
+    result = _result(1, "normal", agrees=False)
+    result["family"]["probabilities"] = {
+        "normal": 0.595, "DoS": 0.34, "Probe": 0.04, "R2L": 0.025, "U2R": 0.0}
+    block = build_advisory(result)
+    assert block["status"] == "unclassified_attack"
+    assert block["family"] == "DoS"
+    assert block["low_confidence"] is True
+    assert abs(block["family_probability"] - 0.34) < 1e-9
+    assert block["recommendations"]
+    assert "DoS (34%)" in block["message"]
+
+
+def test_attack_suspected_always_includes_general_steps():
+    for result in (_result(1, "DoS"), _result(0, "Probe", agrees=False),
+                   _result(1, None)):
+        assert build_advisory(result)["general"]["recommendations"]
 
 
 def test_family_predicted_but_binary_normal_is_flagged():
     block = build_advisory(_result(0, "Probe", agrees=False))
     assert block["family"] == "Probe"
+    assert block["low_confidence"] is True
     assert "binary model predicts normal" in block["message"]
 
 
@@ -136,11 +157,13 @@ def _patched_knowledge(monkeypatch, review):
     {"status": "reviewed", "reviewed_by": None, "review_date": "2026-12-01"},
     {"status": "reviewed", "reviewed_by": "A. Reviewer", "review_date": None},
 ])
-def test_unreviewed_recommendations_are_never_served(monkeypatch, review):
+def test_unreviewed_recommendations_are_served_as_drafts(monkeypatch, review):
+    """Unreviewed text is shown, but always marked reviewed=False."""
     _patched_knowledge(monkeypatch, review)
     block = build_advisory(_result(1, "DoS"))
-    assert block["status"] == "awaiting_review"
-    assert block["recommendations"] == []
+    assert block["status"] == "family"
+    assert block["recommendations"] == ["Example step [source 1]"]
+    assert block["reviewed"] is False
     assert block["references"]
 
 
@@ -149,7 +172,7 @@ def test_reviewed_recommendations_are_served(monkeypatch):
                                      "reviewed_by": "A. Reviewer",
                                      "review_date": "2026-12-01"})
     block = build_advisory(_result(1, "DoS"))
-    assert block["status"] == "reviewed"
+    assert block["reviewed"] is True
     assert block["recommendations"] == ["Example step [source 1]"]
     assert block["automated_action"] == "none"
 
@@ -172,7 +195,9 @@ def test_predict_returns_family_and_advisory(client):
 def test_every_recommendation_cites_a_listed_source():
     """Each item ends with [source]; MITRE technique IDs must be in references."""
     import re
-    for name, entry in get_knowledge()["families"].items():
+    knowledge = get_knowledge()
+    entries = dict(knowledge["families"], general=knowledge["general"])
+    for name, entry in entries.items():
         titles = " ".join(ref["title"] for ref in entry["references"])
         for item in entry["recommendations"]:
             match = re.search(r"\[([^\]]+)\]$", item)

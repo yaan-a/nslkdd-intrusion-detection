@@ -40,16 +40,33 @@ export interface Reference {
   url: string;
 }
 
+export interface Review {
+  status: string;
+  reviewed_by: string | null;
+  review_date: string | null;
+}
+
+export interface GeneralGuidance {
+  recommendations: string[];
+  references: Reference[];
+  reviewed: boolean;
+  review: Review;
+}
+
 export interface Advisory {
   automated_action: 'none';
   notice: string;
   status: string;
   message: string;
+  general: GeneralGuidance | null;
   family: Family | null;
+  family_probability: number | null;
+  low_confidence: boolean;
   description: string | null;
   recommendations: string[];
   references: Reference[];
-  review: { status: string; reviewed_by: string | null; review_date: string | null } | null;
+  reviewed: boolean;
+  review: Review | null;
 }
 
 export interface RandomSample {

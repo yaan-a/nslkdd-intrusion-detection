@@ -16,11 +16,11 @@ Novelties already implemented
 - Added a reusable local Flask API adapter that preserves the saved model's preprocessing and validates all 34 model inputs.
 - Added an Angular frontend, backend tests, CI checks, and GitHub Pages deployment for the research prototype.
 - Added a multiclass attack-family model (normal, DoS, Probe, R2L, U2R): a class-weighted Random Forest trained on KDDTrain+ only, reusing the binary model's preprocessing. Official KDDTest+ result: 73.9% accuracy, 48.0% macro-F1; DoS and Probe are recognised for attack types seen in training, while R2L and U2R are rarely recognised. The API and frontend show the family next to the binary prediction.
-- Added advisory guidance to every prediction: the API states "automated_action": "none" and the system never blocks or remediates traffic. Per-family guidance (backend/knowledge/attack_guidance.json) is served only after a named reviewer approves it; until then only descriptions and references (MITRE ATT&CK, NIST SP 800-61 Rev. 3) are shown.
+- Added advisory guidance to every prediction: the API states "automated_action": "none" and the system never blocks or remediates traffic. Every suspected attack gets general first steps plus per-family recommendations (backend/knowledge/attack_guidance.json, sourced from MITRE ATT&CK and NIST SP 800-61 Rev. 3); when the models disagree, the most likely attack family's guidance is shown as low confidence. Unreviewed guidance is labelled as a draft.
 
 Novelties planned
 -----------------------------
 - Add transparent indicators showing which input features contributed to an unusual prediction.
-- Review the drafted knowledge-base recommendations for each attack family (6 to 8 per family, sourced from MITRE ATT&CK and NIST SP 800-61 Rev. 3); they are shown in the app once a named reviewer approves them.
+- Review the drafted knowledge-base recommendations for each attack family (6 to 8 per family, sourced from MITRE ATT&CK and NIST SP 800-61 Rev. 3); the app labels them as drafts until a named reviewer approves them.
 - Study unseen-attack detection, calibration, conformal prediction, and uncertainty-based abstention.
 
