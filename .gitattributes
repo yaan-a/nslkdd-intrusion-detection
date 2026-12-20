@@ -16,3 +16,6 @@ compose.yaml     text eol=lf
 *.php            text eol=lf
 *.tex            text eol=lf
 *.bib            text eol=lf
+
+# Keep the dataset byte for byte; never convert its line endings.
+dataset/*.csv    -text
