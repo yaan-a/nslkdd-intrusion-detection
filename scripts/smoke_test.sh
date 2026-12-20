@@ -13,10 +13,14 @@ api() { curl -fsS --max-time 60 -H "Content-Type: application/json" "$@"; }
 field() { "$PYTHON" -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 
 echo "1. Frontend page"
-curl -fsS --max-time 30 "$URL/" | grep -q "<app-root" && echo "   ok"
+page=$(curl -fsS --max-time 30 "$URL/")
+[[ "$page" == *"<app-root"* ]] || { echo "   the Angular page was not served"; exit 1; }
+echo "   ok"
 
 echo "2. PHP API, database and models"
-[ "$(api "$URL/api/health" | field status)" = ok ] && echo "   ok"
+health=$(api "$URL/api/health" | field status)
+[ "$health" = ok ] || { echo "   health is $health"; exit 1; }
+echo "   ok"
 
 echo "3. Account"
 token=$(api "$URL/api/auth/register" \

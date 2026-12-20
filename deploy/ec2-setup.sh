@@ -18,7 +18,7 @@ sudo -E apt-get install -y -qq docker.io docker-compose-v2 docker-buildx git cur
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"
 
-if ! swapon --show | grep -q /swapfile; then
+if [ ! -f /swapfile ]; then
   echo "== 3 GB swap (the Angular build needs more memory than a micro instance has)"
   sudo fallocate -l 3G /swapfile
   sudo chmod 600 /swapfile
