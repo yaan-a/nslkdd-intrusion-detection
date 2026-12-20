@@ -1,0 +1,56 @@
+---
+# Installs and verifies the same diagnostic packages in every running container.
+#
+# The containers use different distributions (Debian, Ubuntu, Alpine) and most
+# have no Python, which Ansible's package modules need on the target. The "raw"
+# module works without it. Idempotency is explicit: the install task runs only
+# when a command is missing and reports "changed" only when it installed something.
+#
+# Run:  bash ansible/run.sh
+- name: Install and verify monitoring tools in all application containers
+  hosts: app_containers
+  gather_facts: false
+  vars:
+    # package: command that proves it is installed
+    monitoring_packages:
+      htop: htop
+      curl: curl
+      net-tools: netstat
+    missing_check: >-
+      {% for command in monitoring_packages.values() %}command -v {{ command }} >/dev/null || echo {{ command }};
+      {% endfor %}
+    package_list: "{{ monitoring_packages.keys() | join(' ') }}"
+
+  tasks:
+    - name: List the tools that are missing
+      ansible.builtin.raw: "{{ missing_check }}"
+      register: missing
+      changed_when: false
+
+    - name: Install the packages with the container's package manager
+      ansible.builtin.raw: |
+        if command -v apk >/dev/null; then
+          apk add --no-cache {{ package_list }}
+        else
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq &&
+          apt-get install -y -qq --no-install-recommends {{ package_list }} &&
+          rm -rf /var/lib/apt/lists/*
+        fi
+      when: missing.stdout | trim | length > 0
+      changed_when: true
+
+    - name: Check the tools again
+      ansible.builtin.raw: "{{ missing_check }}"
+      register: still_missing
+      changed_when: false
+      failed_when: still_missing.stdout | trim | length > 0
+
+    - name: Read the installed versions
+      ansible.builtin.raw: htop --version | head -n 1; curl --version | head -n 1 | cut -d ' ' -f 1-2
+      register: versions
+      changed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ versions.stdout_lines }}"

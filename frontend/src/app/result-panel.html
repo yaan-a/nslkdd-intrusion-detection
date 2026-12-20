@@ -1,0 +1,137 @@
+@let result = prediction();
+<section
+  class="result panel"
+  [class.attack]="result.label === 1"
+  [class.normal]="result.label === 0"
+>
+  <span class="section-kicker">Prediction result</span>
+  <h2>{{ result.prediction === 'attack' ? 'Likely attack' : 'Likely normal' }}</h2>
+  <p class="probability">{{ result.probabilities[1] * 100 | number: '1.1-1' }}%</p>
+  <p>Attack probability at a decision threshold of {{ result.threshold }}.</p>
+  @if (truth(); as actual) {
+    <p class="truth">
+      Actual: <strong>{{ actual.attack_type }}</strong> ({{ actual.family }})
+      @if ((actual.family === 'normal') === (result.label === 0)) {
+        <span class="tag ok">binary correct</span>
+      } @else {
+        <span class="tag miss">binary wrong</span>
+      }
+    </p>
+  }
+  @if (result.warnings.length) {
+    <div class="warnings">
+      <strong>Outside training range</strong>
+      <p>{{ result.warnings.join(' ') }}</p>
+    </div>
+  }
+</section>
+
+@if (result.family; as family) {
+  <section class="panel family">
+    <span class="section-kicker">Attack family (separate model)</span>
+    <h2>{{ family.prediction }}</h2>
+    <p>{{ family.confidence * 100 | number: '1.1-1' }}% family-model confidence.</p>
+    <ul class="bars">
+      @for (name of families; track name) {
+        <li [class.top]="name === family.prediction">
+          <span>{{ name }}</span>
+          <span class="bar"><span [style.width.%]="family.probabilities[name] * 100"></span></span>
+          <span>{{ family.probabilities[name] * 100 | number: '1.0-0' }}%</span>
+        </li>
+      }
+    </ul>
+    @if (!family.agrees_with_binary) {
+      <p class="disagree">The family model and the binary model disagree on this record.</p>
+    }
+    <p class="small">R2L and U2R are rarely recognised on the official test set; see the README.</p>
+  </section>
+}
+
+@if (result.advisory; as advisory) {
+  <section class="panel advisory" role="note">
+    <span class="section-kicker">Advisory guidance</span>
+    <p class="advisory-notice"><strong>No automated action.</strong> {{ advisory.notice }}</p>
+    <p>{{ advisory.message }}</p>
+
+    @if (advisory.general; as general) {
+      <div class="guidance-block">
+        <div class="guidance-head">
+          <strong>First steps for any suspected attack</strong>
+          <span class="tag" [class.ok]="general.reviewed" [class.draft]="!general.reviewed">
+            {{ general.reviewed ? 'Reviewed' : 'Draft' }}
+          </span>
+        </div>
+        <ul>
+          @for (item of general.recommendations; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (advisory.family) {
+      <div class="guidance-block">
+        <div class="guidance-head">
+          <strong>
+            {{ advisory.low_confidence ? 'Possible family' : 'Family' }}: {{ advisory.family }}
+            @if (advisory.low_confidence && advisory.family_probability !== null) {
+              ({{ advisory.family_probability * 100 | number: '1.0-0' }}%)
+            }
+          </strong>
+          @if (advisory.low_confidence) {
+            <span class="tag miss">Low confidence</span>
+          }
+          <span class="tag" [class.ok]="advisory.reviewed" [class.draft]="!advisory.reviewed">
+            {{ advisory.reviewed ? 'Reviewed' : 'Draft' }}
+          </span>
+        </div>
+        @if (advisory.description) {
+          <p>{{ advisory.description }}</p>
+        }
+        @if (advisory.act_now.length) {
+          <h3 class="step-heading now">Act now</h3>
+          <ul>
+            @for (item of advisory.act_now; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        }
+        @if (advisory.prevent.length) {
+          <h3 class="step-heading prevent">Prevent in future</h3>
+          <ul>
+            @for (item of advisory.prevent; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    @if (advisory.general || advisory.family) {
+      @if (advisory.reviewed && (!advisory.general || advisory.general.reviewed)) {
+        <p class="small">
+          Reviewed by {{ advisory.review?.reviewed_by }} on {{ advisory.review?.review_date }}.
+        </p>
+      } @else {
+        <p class="small draft-note">
+          Draft guidance, not yet reviewed by a person. It was drafted from the sources cited after
+          each item; check those sources before acting on it.
+        </p>
+      }
+    }
+
+    @if (advisory.references.length || advisory.general?.references?.length) {
+      <strong>References</strong>
+      <ul>
+        @for (ref of advisory.references; track ref.url) {
+          <li><a [href]="ref.url" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a></li>
+        }
+        @if (!advisory.references.length) {
+          @for (ref of advisory.general?.references ?? []; track ref.url) {
+            <li><a [href]="ref.url" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a></li>
+          }
+        }
+      </ul>
+    }
+  </section>
+}

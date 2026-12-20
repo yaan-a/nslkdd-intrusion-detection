@@ -1,0 +1,114 @@
+<header class="page-head">
+  <h1>Classify a connection</h1>
+  <p class="lede">Enter one network connection and inspect the binary prediction, the attack family and advisory guidance.</p>
+</header>
+
+@if (staticDemo) {
+  <p class="alert notice" role="status">
+    GitHub Pages hosts the interface only. Run the full platform with Docker Compose for live predictions.
+  </p>
+}
+@if (error()) {
+  <p class="alert error" role="alert">{{ error() }}</p>
+}
+
+@if (schema(); as form) {
+  <section class="toolbar panel">
+    <div>
+      <span class="section-kicker">Start with a known record</span>
+      <p>Records come from the public NSL-KDD test data. Random picks are drawn evenly from all five families.</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="button secondary" (click)="loadExample('normal')">Load normal</button>
+      <button type="button" class="button dark" (click)="loadExample('attack')">Load detected attack</button>
+      <button type="button" class="button accent" (click)="loadRandom()" [disabled]="staticDemo">
+        Load random record
+      </button>
+    </div>
+  </section>
+
+  @if (loadedRecord(); as record) {
+    <p class="alert notice sample-label" role="status">
+      Record #{{ record.id }} loaded. True label in the dataset:
+      <strong>{{ record.attack_type }}</strong> ({{ record.family }}).
+      Editing fields means this label no longer applies.
+    </p>
+  }
+
+  <form class="workspace" (ngSubmit)="submit()">
+    <div class="form-column">
+      @for (group of form.groups; track group) {
+        <section class="panel feature-group">
+          <div class="group-heading">
+            <div>
+              <span class="section-kicker">{{ group }}</span>
+              <h2>{{ groupedFeatures(form, group).length }} features</h2>
+            </div>
+            <span class="group-index">{{ $index + 1 | number: '2.0' }}</span>
+          </div>
+
+          <div class="field-grid">
+            @for (feature of groupedFeatures(form, group); track feature.name) {
+              <div class="field" [class.wide]="feature.name === 'service'">
+                <label class="field-label" [attr.for]="feature.name">{{ feature.label }}</label>
+                <span class="field-help">{{ feature.description }}</span>
+
+                @if (feature.name === 'service') {
+                  <input
+                    type="search"
+                    placeholder="Filter services"
+                    aria-label="Filter services"
+                    [(ngModel)]="serviceSearch"
+                    name="service-search"
+                    class="service-filter"
+                  />
+                }
+
+                @if (feature.kind === 'category') {
+                  <select [id]="feature.name" [(ngModel)]="values[feature.name]" [name]="feature.name">
+                    @for (option of serviceOptions(feature); track option) {
+                      <option [value]="option">{{ option }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    type="number"
+                    [id]="feature.name"
+                    [(ngModel)]="values[feature.name]"
+                    [name]="feature.name"
+                    [attr.min]="feature.min_allowed ?? null"
+                    [attr.max]="feature.max_allowed ?? null"
+                    [step]="feature.integer ? 1 : 'any'"
+                  />
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+    </div>
+
+    <aside class="side-column">
+      <section class="panel submit-panel">
+        <h2>Run prediction</h2>
+        <p>The PHP backend sends the record to the research models and saves the result to your history.</p>
+        <button class="button primary" type="submit" [disabled]="submitting() || staticDemo">
+          {{ staticDemo ? 'Backend required' : (submitting() ? 'Evaluating...' : 'Classify connection') }}
+        </button>
+      </section>
+
+      @if (result(); as prediction) {
+        <app-result-panel [prediction]="prediction" [truth]="resultTruth()" />
+      }
+
+      <section class="note">
+        <strong>Interpretation</strong>
+        <p>
+          This is a research and teaching prototype. A prediction is not proof of an incident and
+          should be reviewed with other evidence. The system never blocks or remediates traffic;
+          any guidance shown is advisory.
+        </p>
+      </section>
+    </aside>
+  </form>
+}

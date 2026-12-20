@@ -1,0 +1,61 @@
+/usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Install and verify monitoring tools in all application containers] *******
+
+TASK [List the tools that are missing] *****************************************
+ok: [nslkdd-backend-php]
+ok: [nslkdd-ml-service]
+ok: [nslkdd-frontend]
+ok: [nslkdd-db]
+
+TASK [Install the packages with the container's package manager] ***************
+changed: [nslkdd-frontend]
+changed: [nslkdd-backend-php]
+changed: [nslkdd-ml-service]
+changed: [nslkdd-db]
+
+TASK [Check the tools again] ***************************************************
+ok: [nslkdd-frontend]
+ok: [nslkdd-ml-service]
+ok: [nslkdd-backend-php]
+ok: [nslkdd-db]
+
+TASK [Read the installed versions] *********************************************
+ok: [nslkdd-frontend]
+ok: [nslkdd-backend-php]
+ok: [nslkdd-ml-service]
+ok: [nslkdd-db]
+
+TASK [Report] ******************************************************************
+ok: [nslkdd-frontend] => {
+    "msg": [
+        "htop 3.5.3-3.5.3",
+        "curl 8.23.0"
+    ]
+}
+ok: [nslkdd-backend-php] => {
+    "msg": [
+        "htop 3.4.1",
+        "curl 8.14.1"
+    ]
+}
+ok: [nslkdd-ml-service] => {
+    "msg": [
+        "htop 3.4.1",
+        "curl 8.14.1"
+    ]
+}
+ok: [nslkdd-db] => {
+    "msg": [
+        "htop 3.3.0",
+        "curl 8.5.0"
+    ]
+}
+
+PLAY RECAP *********************************************************************
+nslkdd-backend-php         : ok=5    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+nslkdd-db                  : ok=5    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+nslkdd-frontend            : ok=5    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+nslkdd-ml-service          : ok=5    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

@@ -1,6 +1,4 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Injectable } from '@angular/core';
 
 export interface FeatureSpec {
   name: string;
@@ -26,6 +24,8 @@ export interface Schema {
 }
 
 export type Family = 'normal' | 'DoS' | 'Probe' | 'R2L' | 'U2R';
+
+export const FAMILIES: readonly Family[] = ['normal', 'DoS', 'Probe', 'R2L', 'U2R'];
 
 export interface FamilyPrediction {
   prediction: Family;
@@ -70,12 +70,7 @@ export interface Advisory {
   review: Review | null;
 }
 
-export interface RandomSample {
-  attack_type: string;
-  family: Family;
-  record: Record<string, string | number>;
-}
-
+/** Output of the research models, passed through unchanged by the PHP backend. */
 export interface PredictionResponse {
   prediction: 'normal' | 'attack';
   label: number;
@@ -88,63 +83,30 @@ export interface PredictionResponse {
   advisory?: Advisory;
 }
 
+/** Loads the form definition and example records bundled with the interface. */
 @Injectable({ providedIn: 'root' })
 export class PredictionService {
-  private readonly http = inject(HttpClient);
-
-  private assetUrl(filename: string) {
-    return new URL(`assets/${filename}`, document.baseURI).toString();
+  async loadSchema(): Promise<Schema> {
+    const schema = await this.asset<Schema>('schema.json');
+    if (!Array.isArray(schema.features) || !Array.isArray(schema.groups)) {
+      throw new Error('Schema response is missing features or groups.');
+    }
+    return schema;
   }
 
-  loadSchema(): Observable<Schema> {
-    return new Observable(subscriber => {
-      fetch(this.assetUrl('schema.json'))
-        .then(response => {
-          if (!response.ok) {
-            throw new Error(`Schema request failed (${response.status})`);
-          }
-          return response.json() as Promise<Schema>;
-        })
-        .then(schema => {
-          if (!Array.isArray(schema.features) || !Array.isArray(schema.groups)) {
-            throw new Error('Schema response is missing features or groups.');
-          }
-          subscriber.next(schema);
-          subscriber.complete();
-        })
-        .catch(error => subscriber.error(error));
-    });
+  async loadExamples(): Promise<Record<string, Record<string, string | number>>> {
+    const [normal, attack] = await Promise.all([
+      this.asset<Record<string, string | number>>('test_payload_normal.json'),
+      this.asset<Record<string, string | number>>('test_payload.json'),
+    ]);
+    return { normal, attack };
   }
 
-  loadExamples(): Observable<Record<string, Record<string, string | number>>> {
-    return new Observable(subscriber => {
-      Promise.all([
-        fetch(this.assetUrl('test_payload_normal.json')).then(response => response.json()),
-        fetch(this.assetUrl('test_payload.json')).then(response => response.json()),
-      ]).then(([normal, attack]) => {
-        subscriber.next({ normal, attack });
-        subscriber.complete();
-      }).catch(error => subscriber.error(error));
-    });
-  }
-
-  loadRandomSamples(): Observable<RandomSample[]> {
-    return new Observable(subscriber => {
-      fetch(this.assetUrl('random_samples.json'))
-        .then(response => response.json())
-        .then((pool: { features: string[]; samples: { attack_type: string; family: Family; values: (string | number)[] }[] }) => {
-          subscriber.next(pool.samples.map(sample => ({
-            attack_type: sample.attack_type,
-            family: sample.family,
-            record: Object.fromEntries(pool.features.map((name, i) => [name, sample.values[i]])),
-          })));
-          subscriber.complete();
-        })
-        .catch(error => subscriber.error(error));
-    });
-  }
-
-  predict(payload: Record<string, string | number>): Observable<PredictionResponse> {
-    return this.http.post<PredictionResponse>('/api/predict', payload);
+  private async asset<T>(filename: string): Promise<T> {
+    const response = await fetch(new URL(`assets/${filename}`, document.baseURI));
+    if (!response.ok) {
+      throw new Error(`${filename} request failed (${response.status})`);
+    }
+    return response.json() as Promise<T>;
   }
 }
