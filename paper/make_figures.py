@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the paper's figures from the saved results (no retraining).
 
-Reads results/family_metrics.json and results/per_attack_recall.csv and writes
+Reads research/results/family_metrics.json and research/results/per_attack_recall.csv and writes
 paper/figures/family_confusion.png and paper/figures/seen_unseen_recall.png.
 
 Run from the repository root:  python paper/make_figures.py
@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "research"))
 from analyze_attack_types import ATTACK_FAMILY  # noqa: E402
 
 OUT = ROOT / "paper" / "figures"
@@ -36,7 +36,7 @@ plt.rcParams.update({
     "axes.edgecolor": GRID, "axes.linewidth": 0.8, "savefig.dpi": 300,
 })
 
-metrics = json.loads((ROOT / "results" / "family_metrics.json").read_text())
+metrics = json.loads((ROOT / "research" / "results" / "family_metrics.json").read_text())
 official = metrics["official"]
 labels = official["confusion_matrix"]["labels"]
 
@@ -66,7 +66,7 @@ def family_confusion():
 
 
 def seen_unseen():
-    binary = pd.read_csv(ROOT / "results" / "per_attack_recall.csv")
+    binary = pd.read_csv(ROOT / "research" / "results" / "per_attack_recall.csv")
     seen_col = next(c for c in binary.columns if "train" in c.lower())
     binary["seen"] = binary[seen_col].astype(str).str.lower().isin(["true", "yes", "1"])
     fam_seen = official["recall_by_seen_type"]

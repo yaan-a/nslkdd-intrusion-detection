@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+smoke_*.py
+make_*.py
+model/nslkdd_stacking_proposed.pkl
+examples.json
+test_payload*.json
+.env*
+Dockerfile
+.dockerignore
