@@ -1,0 +1,552 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Beyond Binary Detection on NSL-KDD: A Replication with\\
+Attack-Family Classification and Advisory Response Guidance}
+
+\author{\IEEEauthorblockN{Ayaan Qazi}
+\IEEEauthorblockA{Department of Creative Technologies, Air University\\
+Islamabad, Pakistan\\
+BS Software Engineering, Section 7B (Roll No.\ 231980)\\
+231980@students.au.edu.pk}}
+
+\maketitle
+
+\begin{abstract}
+Machine-learning intrusion detectors evaluated on NSL-KDD routinely report
+accuracies above 99\%, usually on a random split of the merged data, and they
+answer only one question: is this connection an attack? We replicate a recent
+open-access study that compares six classical classifiers on NSL-KDD, and we
+extend it in four directions. First, we add a stacking ensemble. Second, we
+evaluate on the official KDDTrain+/KDDTest+ split, whose test set contains 17
+attack types never seen in training; under that protocol the stacking model's
+accuracy falls from 99.59\% to 78.35\% and its recall to 64.15\%. Third, we
+train a five-class attack-family model (normal, DoS, Probe, R2L, U2R) that
+reaches 99.9\% accuracy on a hold-out of the training file but 73.9\% accuracy
+and 48.0\% macro-F1 on KDDTest+, with R2L and U2R almost never recognised.
+Fourth, we attach advisory response guidance to every prediction, split into
+\emph{act now} and \emph{prevent in future} steps, each cited to a MITRE ATT\&CK
+mitigation or detection entry or to NIST SP 800-61 Rev.~3. The guidance is
+explicitly advisory: the system never blocks or remediates traffic, labels
+unreviewed text as a draft, and falls back to low-confidence guidance when the
+binary and family models disagree. All components are packaged as a tested,
+containerised web application with continuous integration. The results show that benchmark accuracy overstates
+real-world readiness, and that family-level labels are reliable only for
+attack types represented in training.
+\end{abstract}
+
+\begin{IEEEkeywords}
+intrusion detection, NSL-KDD, stacking ensemble, multiclass classification,
+attack family, incident response, MITRE ATT\&CK, replication
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Network intrusion detection is a long-standing application of supervised
+learning, and NSL-KDD~\cite{tavallaee2009} remains one of its most used
+benchmarks. Antony \emph{et al.}~\cite{antony2026} recently presented a
+machine-learning framework on NSL-KDD that compares Logistic Regression,
+K-Nearest Neighbours, Naive Bayes, Decision Tree, Random Forest and Support
+Vector Machines on a random 80:20 split of the merged dataset, reporting
+accuracies up to 99.87\%. Their study, like many on this dataset, treats
+detection as a binary problem and stops at the prediction.
+
+Two gaps follow. A random split places records of the same attack type on
+both sides, so it does not measure how a model handles attacks it has never
+seen. And a binary label does not tell an analyst what kind of attack is
+suspected or what to do about it. This paper replicates the study of
+\cite{antony2026} and addresses both gaps. Its contributions are:
+
+\begin{enumerate}
+  \item A replication of the paper's binary pipeline (label encoding,
+        RobustScaler, VIF-based feature removal, five of its six classifiers)
+        under the paper's protocol.
+  \item A stacking ensemble of Random Forest, Decision Tree, KNN and Bernoulli
+        Naive Bayes with a Logistic Regression meta-learner, which is not part
+        of \cite{antony2026}.
+  \item An evaluation under the official KDDTrain+/KDDTest+ split, with recall
+        broken down by attack family and by whether the attack type appears in
+        training.
+  \item A five-class attack-family model (normal, DoS, Probe, R2L, U2R),
+        trained only on KDDTrain+ and reported honestly on KDDTest+.
+  \item An advisory guidance layer that attaches cited \emph{act now} and
+        \emph{prevent in future} steps to each prediction, with an explicit
+        no-automated-action guarantee, a human review gate, and a defined
+        behaviour when the two models disagree.
+  \item A reproducible prototype: a Flask API and an Angular interface,
+        containerised with Docker Compose, with automated tests that check the
+        deployed code reproduces every reported confusion matrix and a CI
+        workflow that builds and smoke-tests the containers
+        (Section~\ref{sec:deploy}).
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Background and Related Work}
+
+\subsection{NSL-KDD}
+NSL-KDD~\cite{tavallaee2009} was derived from the KDD Cup 1999 data, which in
+turn comes from the 1998 DARPA intrusion detection evaluation run by MIT Lincoln
+Laboratory~\cite{lippmann2000}. Tavallaee \emph{et al.} removed duplicate
+records and rebalanced difficulty levels to address known problems in KDD Cup
+1999. The dataset has 125{,}973 training records (KDDTrain+) and 22{,}544 test
+records (KDDTest+), each described by 41 features and a label naming either
+\texttt{normal} or one of 39 attack types. Attack types are conventionally
+grouped into four families: denial of service (DoS), probing (Probe),
+remote-to-local (R2L) and user-to-root (U2R). KDDTest+ contains 17 attack
+types that do not occur in KDDTrain+.
+
+\subsection{Multiclass detection on NSL-KDD}
+Beyond binary detection, several studies classify NSL-KDD traffic by attack
+category. Yin \emph{et al.}~\cite{yin2017} proposed a recurrent neural network
+IDS (RNN-IDS), studied it in both binary and multiclass settings, and reported
+higher accuracy than J48, artificial neural networks, Random Forest and SVM.
+Such studies mainly report aggregate accuracy. We instead report per-family
+recall split by whether the attack type was present in training, which shows
+that family-level performance depends heavily on training coverage.
+
+\subsection{Datasets and evaluation practice}
+McHugh~\cite{mchugh2000} criticised the DARPA evaluation data on which NSL-KDD
+is based, and Sommer and Paxson~\cite{sommer2010} argued that machine learning
+for intrusion detection is held back by the gap between benchmark results and
+operational settings, including the high cost of errors and the difficulty of
+interpreting a detector's output. Ring \emph{et al.}~\cite{ring2019} surveyed
+network-based intrusion detection datasets and proposed 15 properties for
+judging whether a dataset suits a given evaluation. Goldschmidt and
+Chud\'{a}~\cite{goldschmidt2025} reviewed 89 public datasets against 13
+properties, identified common data limitations, and gave best practices for
+dataset selection and use. More generally, Arp \emph{et al.}~\cite{arp2022}
+examined 30 papers from top security venues and found pitfalls in design and
+evaluation to be widespread, leading to unrealistic performance estimates.
+Our comparison of the random split with the official split is a concrete
+instance of this concern.
+
+\subsection{Explainable and response-oriented detection}
+A growing body of work makes detectors interpretable to analysts. Neupane
+\emph{et al.}~\cite{neupane2022} surveyed explainable IDS, discussed the
+trade-off between black-box performance and explainability, and proposed a
+human-in-the-loop architecture. Mohale and Obagbuwa~\cite{mohale2025}
+systematically reviewed explainable AI in IDS and found tree- and rule-based
+models preferred for interpretability. Intrusion response systems, surveyed
+by Inayat \emph{et al.}~\cite{inayat2016}, go further and act on detections.
+Our advisory layer sits between the two: it explains what the predicted family
+means and what an analyst may do now and later, but deliberately takes no
+action itself.
+
+\subsection{Response guidance sources}
+MITRE ATT\&CK~\cite{strom2018} catalogues adversary techniques together with
+mitigations and detection strategies for each. NIST SP 800-61
+Rev.~3~\cite{nist80061r3} gives incident response recommendations aligned with
+the NIST Cybersecurity Framework 2.0. We use both as the sources for the
+guidance described in Section~\ref{sec:advisory}.
+
+% ---------------------------------------------------------------------------
+\section{Data and Preprocessing}
+
+We follow the preprocessing of \cite{antony2026}. The categorical features
+\texttt{protocol\_type}, \texttt{service} and \texttt{flag} are label-encoded,
+the constant feature \texttt{num\_outbound\_cmds} is dropped, and all remaining
+features are scaled with a RobustScaler. Features are then removed iteratively
+by variance inflation factor (VIF). The paper does not state its VIF cut-off;
+we use 10, a common convention, and record this as an assumption. In the paper
+protocol the scaler and the VIF selection are fitted on the training part only.
+The official-protocol models use a fixed list of six VIF-removed features and a
+scaler fitted on KDDTrain+.
+
+For the binary task, \texttt{normal} is the negative class and every attack
+type is positive. For the family task we map each of the 39 attack types to
+its family using the standard NSL-KDD grouping (for example,
+\texttt{neptune}$\rightarrow$DoS, \texttt{satan}$\rightarrow$Probe,
+\texttt{guess\_passwd}$\rightarrow$R2L,
+\texttt{buffer\_overflow}$\rightarrow$U2R). Table~\ref{tab:classes} shows the
+resulting class counts, which are highly imbalanced: KDDTrain+ has 52 U2R
+records against 67{,}343 normal ones.
+
+\begin{table}[t]
+\centering
+\caption{Records per family in the official files}
+\label{tab:classes}
+\begin{tabular}{lrr}
+\toprule
+Family & KDDTrain+ & KDDTest+ \\
+\midrule
+normal & 67{,}343 & 9{,}711 \\
+DoS    & 45{,}927 & 7{,}460 \\
+Probe  & 11{,}656 & 2{,}421 \\
+R2L    &     995  & 2{,}885 \\
+U2R    &      52  &     67 \\
+\midrule
+Total  & 125{,}973 & 22{,}544 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two evaluation protocols are used.
+\textbf{Paper protocol:} the merged 148{,}517 records are split at random,
+stratified, 80:20 (118{,}813 training and 29{,}704 test records), as in
+\cite{antony2026}. VIF removal keeps 32 features.
+\textbf{Official protocol:} models are trained on KDDTrain+ and tested on
+KDDTest+. Here 34 features are kept. Nothing is tuned on KDDTest+.
+
+% ---------------------------------------------------------------------------
+\section{Methods}
+
+\subsection{Baselines and stacking ensemble}
+We replicate Logistic Regression, KNN ($k=5$), Bernoulli Naive Bayes (with
+one-hot encoded categorical inputs), Decision Tree and Random
+Forest~\cite{breiman2001} (100 trees) using scikit-learn~\cite{pedregosa2011}
+with seed 42. The paper's SVM experiments are not replicated.
+
+Our stacking ensemble~\cite{wolpert1992} combines Random Forest, Decision
+Tree, KNN and Bernoulli Naive Bayes as base learners. Their out-of-fold class
+probabilities (5-fold) are the inputs of a Logistic Regression meta-learner.
+A connection is classified as an attack when the predicted probability is at
+least 0.5.
+
+\subsection{Attack-family model}
+The family model is a Random Forest with 200 trees and
+\texttt{class\_weight="balanced\_subsample"}, which reweights classes inside
+each bootstrap sample to counter the imbalance in Table~\ref{tab:classes}. Its
+settings were fixed before any evaluation. It reuses the binary model's
+fitted encoders, scaler and 34 features rather than refitting them, so that a
+single request yields one feature vector for both models. A single forest was
+preferred over a second stacking ensemble to keep the model small (7.7~MB)
+and inspectable. It is evaluated twice: on a stratified 80:20 hold-out of
+KDDTrain+ (attack types shared between the parts), and under the official
+protocol.
+
+\subsection{Advisory guidance layer}
+\label{sec:advisory}
+Each prediction is returned with an \emph{advisory} block built from a
+versioned knowledge file. The design follows five rules.
+
+\textbf{No automated action.} The system has no blocking, quarantine or
+remediation capability. Every advisory carries the field
+\texttt{automated\_action: "none"} and a notice that a person must confirm the
+prediction and decide on any response.
+
+\textbf{Two kinds of step.} For each attack family the knowledge file lists
+\emph{act now} steps, for an attack that is suspected or under way, and
+\emph{prevent in future} steps, for hardening and preparation.
+Table~\ref{tab:guidance} summarises them. In addition, three general first
+steps (confirm with other evidence, record and preserve logs, report through
+the incident response process) are shown whenever either model flags an
+attack.
+
+\textbf{Cited sources.} Every step ends with its source: a MITRE ATT\&CK
+technique with the mitigation (M\ldots) or detection (DET\ldots) identifier on
+that technique's page, or NIST SP 800-61 Rev.~3. For example, the Probe step
+``Close ports and disable services that are not needed'' cites technique T1046
+and mitigation M1042. An automated test fails if a step lacks a source or
+cites a technique not listed in that entry's references.
+
+\textbf{Human review gate.} The steps were drafted with AI assistance from the
+cited pages. Each entry has a review record (status, reviewer, date). Until
+all three are filled in, the interface labels the entry ``Draft, not yet
+reviewed''. The knowledge file also carries notes for reviewers on attack
+types that date from the 1990s and their modern equivalents.
+
+\textbf{Model disagreement.} When the binary model flags an attack but the
+family model predicts \texttt{normal}, the advisory says the attack type is
+uncertain and recommends escalation to an analyst. It then shows the guidance
+for the most probable attack family, marked \emph{low confidence} with that
+family's probability. When the family model names an attack the binary model
+rejects, the family guidance is shown with the same low-confidence marker.
+
+\begin{table}[t]
+\centering
+\caption{Draft guidance per family (number of steps and main topics)}
+\label{tab:guidance}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.11\linewidth}p{0.38\linewidth}p{0.43\linewidth}}
+\toprule
+Family & Act now & Prevent in future \\
+\midrule
+DoS   & 3: upstream filtering (ISP/CDN), block sources and ports, incident handling &
+        3: SYN cookies, continuity plan, resource-exhaustion monitoring \\
+Probe & 2: monitor flows from the scanner, record and report &
+        4: close unused services, IDS/IPS, segmentation, reduce exposure \\
+R2L   & 2: check for failures followed by success, reset targeted accounts &
+        7: lockout, MFA, password policy, patching, DMZ, WAF, least privilege \\
+U2R   & 2: escalate and preserve evidence, check for rootkits &
+        4: patching, sandboxing, exploit protection, driver blocklist \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Prototype and reproducibility}
+The two models are served by a Flask API that validates all 34 inputs against
+a generated schema, and an Angular interface shows the binary result, the
+family probabilities and the advisory. A test suite (64 tests) runs in
+continuous integration and checks, among other things, that the API code path
+reproduces the binary and family confusion matrices on all 22{,}544 KDDTest+
+records. The interface can load random KDDTest+ records drawn evenly from the
+five families and shows the true label next to the prediction
+(Fig.~\ref{fig:app}). Code, data, models and results are available at
+\url{https://github.com/yaan-a/nslkdd-intrusion-detection}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{app_overview.png}
+\caption{Prototype interface after classifying a KDDTest+ \texttt{neptune}
+record: the input form grouped by feature type (left), the binary prediction
+and the attack-family probabilities (right). The advisory panel appears below
+the family panel (Fig.~\ref{fig:advisory}).}
+\label{fig:app}
+\end{figure*}
+
+\subsection{Reproducibility and deployment}
+\label{sec:deploy}
+\textbf{Architecture.} The system has two services
+(Table~\ref{tab:deploy}). The \emph{backend} is a Flask API that loads both
+model bundles once at start-up and exposes \texttt{GET /health},
+\texttt{GET /schema} and \texttt{POST /predict}; the last returns the binary
+prediction, the family prediction and the advisory block as JSON. The
+\emph{frontend} is an Angular single-page application. In the containerised
+setup an nginx server delivers the built application and forwards every
+request under \texttt{/api/} to the backend, so the browser talks to a single
+origin. This removes the need for cross-origin resource sharing and avoids the
+browser having to resolve the internal service name.
+
+\textbf{Containers.} Each service has its own Dockerfile. The backend image
+uses Python~3.12 and scikit-learn~1.9.1, the versions the models were saved
+with, because pickled scikit-learn models are not guaranteed to load under
+other versions. It serves the API with gunicorn rather than Flask's
+development server and runs as a non-root user. Its build context is the
+repository root, so that it can include the model files, and an allow-list
+\texttt{.dockerignore} admits only the backend code and the two bundles; the
+datasets, virtual environment and results never enter the image. The frontend
+uses a two-stage build: Node~22 compiles the application and a small nginx
+image serves the output. Docker Compose starts both services, gives the
+backend a health check on \texttt{/health}, and starts the frontend only once
+the backend is healthy, that is, once the models have loaded.
+
+\begin{table}[t]
+\centering
+\caption{Container configuration (Docker Compose)}
+\label{tab:deploy}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.17\linewidth}p{0.4\linewidth}p{0.35\linewidth}}
+\toprule
+Service & Image and contents & Port / checks \\
+\midrule
+backend  & \texttt{python:3.12-slim}; Flask API under gunicorn; both model bundles (723~MB image) &
+           5000; health check on \texttt{/health} \\
+frontend & \texttt{node:22-alpine} build, \texttt{nginx:stable-alpine} runtime; Angular build and \texttt{/api} proxy (102~MB image) &
+           4200$\rightarrow$80; waits for a healthy backend \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Repository and CI.} All code, data, models, results and deployment
+files are kept in one Git repository on GitHub. Three GitHub Actions workflows
+run on every push and pull request to \texttt{main}: unit tests; the backend
+test suite (64 tests, including reproduction of both confusion matrices) with
+an Angular production build; and a Docker workflow that validates the Compose
+file, builds both images, starts the stack, waits for the health check and
+runs a smoke test. The smoke test checks the health endpoint, the served page,
+and one normal and one attack prediction sent through the nginx proxy. A
+further workflow publishes the static interface to GitHub Pages, where
+predictions are disabled because Pages cannot run the Python backend.
+
+\textbf{Verification.} Locally (Docker Desktop 29.10, Compose 5.8) both images
+built, both containers reached the \emph{Up} state with a healthy backend, and
+the smoke test passed: the normal record gave $P(\text{attack})=0.0005$ and
+family \texttt{normal}, and a \texttt{neptune} record gave $0.9999$ and family
+DoS. The same workflow passed on a GitHub-hosted Ubuntu runner.
+
+\textbf{Issues encountered.} (i)~The browser cannot resolve the Compose
+service name \texttt{backend}; an nginx reverse proxy on the frontend origin
+solved this without CORS. (ii)~The model files sit outside \texttt{backend/};
+building from the repository root with an allow-list \texttt{.dockerignore}
+kept the build context small. (iii)~The local development servers already used
+ports 5000 and 4200; the Compose host ports were made configurable.
+(iv)~A first GitHub Pages deployment failed with a transient
+``try again later'' error after two merges in quick succession and succeeded on
+re-run.
+
+\textbf{What this does and does not show.} A passing workflow shows that the
+images build and the running containers answer correctly on a clean machine.
+It is not evidence of model accuracy beyond the saved-model checks, nor of
+production readiness: no image is pushed to a registry, nothing is deployed to
+a public server, and there is no continuous deployment.
+
+% ---------------------------------------------------------------------------
+\section{Results}
+
+\subsection{Replication under the paper protocol}
+Table~\ref{tab:paper} lists the replicated results. Random Forest, Decision
+Tree and KNN are close to the paper's figures; Logistic Regression is about
+four points lower and Naive Bayes two points higher. The stacking ensemble
+matches Random Forest (both 99.59\% accuracy; Random Forest is ahead in the
+third decimal) but does not exceed it.
+
+\begin{table}[t]
+\centering
+\caption{Paper protocol: random 80:20 split of the merged data (29{,}704 test records)}
+\label{tab:paper}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & Acc. & Prec. & Rec. & F1 & AUC & Paper acc.~\cite{antony2026} \\
+\midrule
+Logistic Reg. & 92.84 & 94.04 & 90.89 & 92.44 & 0.976 & 96.72 \\
+KNN           & 98.72 & 98.86 & 98.49 & 98.67 & 0.997 & $>$99 \\
+Naive Bayes   & 91.89 & 95.40 & 87.36 & 91.21 & 0.979 & 89.71 \\
+Decision Tree & 99.43 & 99.37 & 99.45 & 99.41 & 0.994 & $\approx$97 \\
+Random Forest & 99.59 & 99.73 & 99.41 & 99.57 & 1.000 & 99.87 \\
+Stacking (ours) & 99.59 & 99.70 & 99.44 & 99.57 & 1.000 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Binary detection under the official protocol}
+Trained on KDDTrain+ and tested on KDDTest+, the stacking model reaches
+78.35\% accuracy, 96.72\% precision, 64.15\% recall, 77.14\% F1 and a ROC-AUC of
+0.974 (TN~=~9{,}432, FP~=~279, FN~=~4{,}601, TP~=~8{,}232). It rarely raises
+false alarms but misses about a third of attacks. The misses are concentrated
+in two places (Fig.~\ref{fig:seen}, blue bars). DoS and Probe attacks of types
+seen in training are detected almost completely, but only 22\% of unseen DoS
+and 67\% of unseen Probe records are flagged. R2L and U2R are poorly detected
+whether seen or not (4.6\% and 13.4\% overall). The single largest miss is
+\texttt{guess\_passwd}: 1 of 1{,}231 records detected, although the type is
+present in training.
+
+The two protocols also differ in the number of features kept (32 versus 34),
+and the other baselines have not yet been evaluated under the official
+protocol, so the 21-point accuracy gap cannot be attributed to the split
+alone.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{seen_unseen_recall.png}
+\caption{Recall on KDDTest+ by attack family, split by whether the attack type
+occurs in KDDTrain+. Blue: share of records the binary stacking model flags as
+an attack. Orange: share the family model assigns to the correct family.}
+\label{fig:seen}
+\end{figure*}
+
+\subsection{Attack-family classification}
+On the hold-out of KDDTrain+ the family model is near-perfect
+(Table~\ref{tab:family}): 99.9\% accuracy and 97.5\% macro-F1, with U2R recall
+of 90\% on only 10 records. On KDDTest+ accuracy drops to 73.9\% and macro-F1
+to 48.0\%. Fig.~\ref{fig:confusion} shows where the errors go: almost all
+misclassified attacks are labelled \texttt{normal}, while confusions between
+attack families are rare. Seen DoS and Probe types are recognised with 99.4\%
+and 99.9\% recall, but unseen DoS types are never assigned to DoS and only
+29.7\% of unseen Probe records are assigned to Probe. R2L (0.14\%) and U2R
+(3.0\%) are almost never recognised, so a \texttt{normal} family prediction
+does not rule out an R2L or U2R attack.
+
+The family model is weaker than the binary model at detecting that an attack
+is present (Fig.~\ref{fig:seen}): for unseen DoS types it flags only 0.5\% of
+records as any attack, against 22\% for the binary model. This motivates the
+disagreement rule of Section~\ref{sec:advisory}.
+
+\begin{table}[t]
+\centering
+\caption{Attack-family model: per-class recall and F1 (\%)}
+\label{tab:family}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{KDDTrain+ hold-out} & \multicolumn{2}{c}{KDDTest+} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Family & Recall & F1 & Recall & F1 \\
+\midrule
+normal & 99.96 & 99.90 & 97.35 & 76.88 \\
+DoS    & 99.98 & 99.97 & 76.49 & 85.23 \\
+Probe  & 99.57 & 99.79 & 61.79 & 72.27 \\
+R2L    & 95.98 & 97.70 &  0.14 &  0.28 \\
+U2R    & 90.00 & 90.00 &  2.99 &  5.56 \\
+\midrule
+Accuracy & \multicolumn{2}{c}{99.90} & \multicolumn{2}{c}{73.91} \\
+Macro-F1 & \multicolumn{2}{c}{97.47} & \multicolumn{2}{c}{48.04} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{family_confusion.png}
+\caption{Family model confusion matrix on KDDTest+, as row percentages with
+counts. Most errors are attacks predicted as \texttt{normal}.}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Advisory output}
+Fig.~\ref{fig:advisory} shows the advisory for the \texttt{neptune} record of
+Fig.~\ref{fig:app}. For a KDDTest+ \texttt{satan} record, both models agree (attack; Probe, 93\%)
+and the advisory shows the general first steps, two \emph{act now} and four
+\emph{prevent in future} Probe steps with their references. For an
+\texttt{apache2} record, a DoS type absent from training, the binary model
+flags an attack (67.5\%) while the family model predicts \texttt{normal}
+(59.5\%), with DoS second (34\%). The advisory reports the disagreement,
+recommends escalation, and shows the DoS guidance marked \emph{low confidence
+(34\%)}. Without the disagreement rule, this correctly detected attack would
+have received no guidance.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{app_advisory.png}
+\caption{Advisory panel for a DoS prediction: the no-automated-action notice,
+general first steps, the family's \emph{act now} and \emph{prevent in future}
+steps with their sources, the draft label, and references.}
+\label{fig:advisory}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Discussion and Limitations}
+
+\textbf{Benchmark accuracy overstates readiness.} The same model scores
+99.59\% on a random split and 78.35\% on the official split. Results on random
+splits of NSL-KDD should not be read as evidence of performance on new attack
+types.
+
+\textbf{Family labels are only as good as the training coverage.} The family
+model is useful for DoS and Probe types seen in training and nearly useless
+elsewhere. R2L and U2R remain weak in both models, consistent with very few
+training examples and a shift in how these attacks appear in KDDTest+.
+
+\textbf{Guidance is advisory and unreviewed.} The guidance has not yet been
+reviewed by a security practitioner and is shown as a draft. It is generic per
+family, not specific to the incident; the real cause of a particular alert is
+not present in the data. Several NSL-KDD attacks target 1990s software, so
+some steps address their modern equivalents instead.
+
+\textbf{Other limitations.} NSL-KDD does not represent modern encrypted,
+cloud or IoT traffic. The VIF cut-off is assumed. Results come from a single
+seed without confidence intervals, and the SVM baselines of
+\cite{antony2026} were not replicated.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion and Future Work}
+
+We replicated an NSL-KDD intrusion-detection study and extended it with a
+stacking ensemble, an official-split evaluation, an attack-family classifier
+and cited, advisory-only response guidance. The extensions show that high
+benchmark accuracy hides weak detection of unseen attack types, and that
+family-level labels and guidance can be offered responsibly only with explicit
+confidence signals and a human in the loop.
+
+Future work will (i) evaluate all baselines under the official protocol with
+identical features, (ii) report results over several seeds with confidence
+intervals, (iii) add per-prediction feature indicators, (iv) study
+calibration, conformal prediction and abstention for unseen attack types, and
+(v) complete an expert review of the guidance.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
