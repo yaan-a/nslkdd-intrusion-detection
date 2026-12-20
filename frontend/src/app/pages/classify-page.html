@@ -40,10 +40,7 @@
       @for (group of form.groups; track group) {
         <section class="panel feature-group">
           <div class="group-heading">
-            <div>
-              <span class="section-kicker">{{ group }}</span>
-              <h2>{{ groupedFeatures(form, group).length }} features</h2>
-            </div>
+            <h2>{{ group }}</h2>
             <span class="group-index">{{ $index + 1 | number: '2.0' }}</span>
           </div>
 
