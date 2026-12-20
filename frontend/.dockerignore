@@ -1,6 +1,11 @@
-node_modules
-dist
-.angular
-.vscode
+node_modules/
+dist/
+.angular/
+.vscode/
+coverage/
 .git
+.env*
 *.log
+*.md
+Dockerfile
+.dockerignore
