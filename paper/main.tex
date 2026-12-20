@@ -7,6 +7,8 @@
 \usepackage{multirow}
 \usepackage{xcolor}
 \usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,fit,positioning}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figures/}}
@@ -292,17 +294,7 @@ U2R   & 2: escalate and preserve evidence, check for rootkits &
 Both models are available through a web interface that shows the binary result,
 the family probabilities and the advisory for a catalogue record or for manually
 entered values. For catalogue records it also shows the true label next to the
-prediction (Fig.~\ref{fig:app}). Section~\ref{sec:deploy} describes the system.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.78\textwidth]{app_overview.png}
-\caption{Prototype interface after classifying a KDDTest+ \texttt{neptune}
-record: the 34 model inputs (left), the binary prediction and the
-attack-family probabilities (right). The advisory panel appears below
-the family panel (Fig.~\ref{fig:advisory}).}
-\label{fig:app}
-\end{figure*}
+prediction. Section~\ref{sec:deploy} describes the system.
 
 % ---------------------------------------------------------------------------
 \section{Results}
@@ -407,8 +399,10 @@ counts. Most errors are attacks predicted as \texttt{normal}.}
 \end{figure}
 
 \subsection{Advisory output}
-Fig.~\ref{fig:advisory} shows the advisory for the \texttt{neptune} record of
-Fig.~\ref{fig:app}. For a KDDTest+ \texttt{satan} record, both models agree (attack; Probe, 93\%)
+For a KDDTest+ \texttt{neptune} record, both models agree (attack; DoS, 100\%),
+and the advisory shows the general first steps followed by three \emph{act now}
+and three \emph{prevent in future} DoS steps, each ending with its source. For a
+KDDTest+ \texttt{satan} record, both models agree (attack; Probe, 93\%)
 and the advisory shows the general first steps, two \emph{act now} and four
 \emph{prevent in future} Probe steps with their references. For an
 \texttt{apache2} record, a DoS type absent from training, the binary model
@@ -418,22 +412,13 @@ recommends escalation, and shows the DoS guidance marked \emph{low confidence
 (34\%)}. Without the disagreement rule, this correctly detected attack would
 have received no guidance.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.72\textwidth]{app_advisory.png}
-\caption{Advisory panel for a DoS prediction: the no-automated-action notice,
-general first steps, the family's \emph{act now} and \emph{prevent in future}
-steps with their sources, the draft label, and references.}
-\label{fig:advisory}
-\end{figure*}
-
 % ---------------------------------------------------------------------------
 \section{System Architecture, DevOps Pipeline \& Reproducibility}
 \label{sec:deploy}
 
 \subsection{Architecture}
 The models are served by a multi-service web platform
-(Table~\ref{tab:deploy}). An Angular single-page application provides
+(Fig.~\ref{fig:arch} and Table~\ref{tab:deploy}). An Angular single-page application provides
 registration and sign-in, a catalogue of 200 KDDTest+ records (40 per family),
 a form for the 34 model inputs, and the user's saved results. All requests go
 to a PHP~8.4 REST API built with the Slim framework. The PHP tier manages
@@ -450,6 +435,29 @@ requests under \texttt{/api/} to PHP, so the browser talks to one origin. The
 PHP API also implements cross-origin resource sharing for a configured list of
 origins. Passwords are stored as bcrypt hashes and session tokens as SHA-256
 hashes, and each user can read only their own results.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, node distance=5mm and 4mm,
+  svc/.style={draw, rounded corners=2pt, align=center, minimum width=26mm, minimum height=9mm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[svc, fill=gray!15] (browser) {Browser};
+  \node[svc, below=11mm of browser] (fe) {\textbf{frontend}\\Angular + nginx};
+  \node[svc, below=of fe] (php) {\textbf{backend-php}\\PHP 8.4, Slim};
+  \node[svc, below left=7mm and -11mm of php] (ml) {\textbf{ml-service}\\Flask, both models};
+  \node[svc, below right=7mm and -11mm of php] (db) {\textbf{db}\\MariaDB 11.4};
+  \node[draw, dashed, rounded corners=3pt, inner sep=3mm, fit=(fe)(php)(ml)(db),
+        label={[font=\scriptsize\itshape, anchor=north east]south east:Docker bridge network}] {};
+  \draw[arr] (browser) -- node[right, pos=0.32, font=\scriptsize] {HTTP, port 80} (fe);
+  \draw[arr] (fe) -- node[right, font=\scriptsize] {\texttt{/api/*}} (php);
+  \draw[arr] (php) -- node[left, font=\scriptsize] {JSON} (ml);
+  \draw[arr] (php) -- node[right, font=\scriptsize] {SQL} (db);
+\end{tikzpicture}
+\caption{Services and their connections. Only the frontend is reachable from
+outside; the other three communicate over the internal network.}
+\label{fig:arch}
+\end{figure}
 
 \begin{table}[t]
 \centering
