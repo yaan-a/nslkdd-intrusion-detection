@@ -8,9 +8,13 @@ REPO=https://github.com/yaan-a/nslkdd-intrusion-detection.git
 BRANCH="${BRANCH:-main}"
 APP="$HOME/nslkdd-intrusion-detection"
 
+# In a function, so bash reads the whole script before running it.
+main() {
+
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 echo "== Docker Engine and the Compose plugin"
-sudo apt-get update -qq
-sudo apt-get install -y -qq docker.io docker-compose-v2 docker-buildx git curl openssl
+sudo -E apt-get update -qq
+sudo -E apt-get install -y -qq docker.io docker-compose-v2 docker-buildx git curl openssl
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"
 
@@ -49,3 +53,7 @@ sudo docker compose up -d --wait --wait-timeout 600
 echo "Deployed in $(( $(date +%s) - start )) s"
 sudo docker compose ps
 bash scripts/smoke_test.sh http://localhost
+
+}
+
+main

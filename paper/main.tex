@@ -1,4 +1,4 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[journal]{IEEEtran}
 
 \usepackage{cite}
 \usepackage{amsmath}
@@ -11,16 +11,20 @@
 
 \graphicspath{{figures/}}
 
+% Marks facts that are still missing. Remove once none are left.
+\newcommand{\pending}[1]{\textcolor{red}{[#1]}}
+
 \begin{document}
 
-\title{Beyond Binary Detection on NSL-KDD: A Replication with\\
+\title{Beyond Binary Detection on NSL-KDD: A Replication with
 Attack-Family Classification and Advisory Response Guidance}
 
-\author{\IEEEauthorblockN{Ayaan Qazi}
-\IEEEauthorblockA{Department of Creative Technologies, Air University\\
-Islamabad, Pakistan\\
-BS Software Engineering, Section 7B (Roll No.\ 231980)\\
-231980@students.au.edu.pk}}
+\author{Ayaan~Qazi%
+\thanks{A. Qazi is with the Department of Creative Technologies, Air University,
+Islamabad, Pakistan (BS Software Engineering, Section 7B, Roll No.\ 231980;
+e-mail: 231980@students.au.edu.pk).}}
+
+\markboth{Beyond Binary Detection on NSL-KDD}{Qazi: Beyond Binary Detection on NSL-KDD}
 
 \maketitle
 
@@ -41,8 +45,9 @@ Fourth, we attach advisory response guidance to every prediction, split into
 mitigation or detection entry or to NIST SP 800-61 Rev.~3. The guidance is
 explicitly advisory: the system never blocks or remediates traffic, labels
 unreviewed text as a draft, and falls back to low-confidence guidance when the
-binary and family models disagree. All components are packaged as a tested,
-containerised web application with continuous integration. The results show that benchmark accuracy overstates
+binary and family models disagree. All components are packaged as a
+containerised PHP, Angular and Python web platform whose deployment is gated by
+automated end-to-end tests. The results show that benchmark accuracy overstates
 real-world readiness, and that family-level labels are reliable only for
 attack types represented in training.
 \end{abstract}
@@ -86,11 +91,10 @@ suspected or what to do about it. This paper replicates the study of
         \emph{prevent in future} steps to each prediction, with an explicit
         no-automated-action guarantee, a human review gate, and a defined
         behaviour when the two models disagree.
-  \item A reproducible prototype: a Flask API and an Angular interface,
-        containerised with Docker Compose, with automated tests that check the
-        deployed code reproduces every reported confusion matrix and a CI
-        workflow that builds and smoke-tests the containers
-        (Section~\ref{sec:deploy}).
+  \item A reproducible platform: an Angular interface, a PHP backend and a
+        Python inference service in Docker containers, with separate pipelines
+        per tier, an end-to-end quality gate and Ansible configuration
+        management (Section~\ref{sec:deploy}).
 \end{enumerate}
 
 % ---------------------------------------------------------------------------
@@ -286,102 +290,21 @@ U2R   & 2: escalate and preserve evidence, check for rootkits &
 \end{tabular}
 \end{table}
 
-\subsection{Prototype and reproducibility}
-The two models are served by a Flask API that validates all 34 inputs against
-a generated schema, and an Angular interface shows the binary result, the
-family probabilities and the advisory. A test suite (64 tests) runs in
-continuous integration and checks, among other things, that the API code path
-reproduces the binary and family confusion matrices on all 22{,}544 KDDTest+
-records. The interface can load random KDDTest+ records drawn evenly from the
-five families and shows the true label next to the prediction
-(Fig.~\ref{fig:app}). Code, data, models and results are available at
-\url{https://github.com/yaan-a/nslkdd-intrusion-detection}.
+\subsection{Prototype}
+Both models are available through a web interface that shows the binary result,
+the family probabilities and the advisory for a catalogue record or for manually
+entered values. For catalogue records it also shows the true label next to the
+prediction (Fig.~\ref{fig:app}). Section~\ref{sec:deploy} describes the system.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.78\textwidth]{app_overview.png}
 \caption{Prototype interface after classifying a KDDTest+ \texttt{neptune}
-record: the input form grouped by feature type (left), the binary prediction
-and the attack-family probabilities (right). The advisory panel appears below
+record: the 34 model inputs (left), the binary prediction and the
+attack-family probabilities (right). The advisory panel appears below
 the family panel (Fig.~\ref{fig:advisory}).}
 \label{fig:app}
 \end{figure*}
-
-\subsection{Reproducibility and deployment}
-\label{sec:deploy}
-\textbf{Architecture.} The system has two services
-(Table~\ref{tab:deploy}). The \emph{backend} is a Flask API that loads both
-model bundles once at start-up and exposes \texttt{GET /health},
-\texttt{GET /schema} and \texttt{POST /predict}; the last returns the binary
-prediction, the family prediction and the advisory block as JSON. The
-\emph{frontend} is an Angular single-page application. In the containerised
-setup an nginx server delivers the built application and forwards every
-request under \texttt{/api/} to the backend, so the browser talks to a single
-origin. This removes the need for cross-origin resource sharing and avoids the
-browser having to resolve the internal service name.
-
-\textbf{Containers.} Each service has its own Dockerfile. The backend image
-uses Python~3.12 and scikit-learn~1.9.1, the versions the models were saved
-with, because pickled scikit-learn models are not guaranteed to load under
-other versions. It serves the API with gunicorn rather than Flask's
-development server and runs as a non-root user. Its build context is the
-repository root, so that it can include the model files, and an allow-list
-\texttt{.dockerignore} admits only the backend code and the two bundles; the
-datasets, virtual environment and results never enter the image. The frontend
-uses a two-stage build: Node~22 compiles the application and a small nginx
-image serves the output. Docker Compose starts both services, gives the
-backend a health check on \texttt{/health}, and starts the frontend only once
-the backend is healthy, that is, once the models have loaded.
-
-\begin{table}[t]
-\centering
-\caption{Container configuration (Docker Compose)}
-\label{tab:deploy}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{p{0.17\linewidth}p{0.4\linewidth}p{0.35\linewidth}}
-\toprule
-Service & Image and contents & Port / checks \\
-\midrule
-backend  & \texttt{python:3.12-slim}; Flask API under gunicorn; both model bundles (723~MB image) &
-           5000; health check on \texttt{/health} \\
-frontend & \texttt{node:22-alpine} build, \texttt{nginx:stable-alpine} runtime; Angular build and \texttt{/api} proxy (102~MB image) &
-           4200$\rightarrow$80; waits for a healthy backend \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Repository and CI.} All code, data, models, results and deployment
-files are kept in one Git repository on GitHub. Three GitHub Actions workflows
-run on every push and pull request to \texttt{main}: unit tests; the backend
-test suite (64 tests, including reproduction of both confusion matrices) with
-an Angular production build; and a Docker workflow that validates the Compose
-file, builds both images, starts the stack, waits for the health check and
-runs a smoke test. The smoke test checks the health endpoint, the served page,
-and one normal and one attack prediction sent through the nginx proxy. A
-further workflow publishes the static interface to GitHub Pages, where
-predictions are disabled because Pages cannot run the Python backend.
-
-\textbf{Verification.} Locally (Docker Desktop 29.10, Compose 5.8) both images
-built, both containers reached the \emph{Up} state with a healthy backend, and
-the smoke test passed: the normal record gave $P(\text{attack})=0.0005$ and
-family \texttt{normal}, and a \texttt{neptune} record gave $0.9999$ and family
-DoS. The same workflow passed on a GitHub-hosted Ubuntu runner.
-
-\textbf{Issues encountered.} (i)~The browser cannot resolve the Compose
-service name \texttt{backend}; an nginx reverse proxy on the frontend origin
-solved this without CORS. (ii)~The model files sit outside \texttt{backend/};
-building from the repository root with an allow-list \texttt{.dockerignore}
-kept the build context small. (iii)~The local development servers already used
-ports 5000 and 4200; the Compose host ports were made configurable.
-(iv)~A first GitHub Pages deployment failed with a transient
-``try again later'' error after two merges in quick succession and succeeded on
-re-run.
-
-\textbf{What this does and does not show.} A passing workflow shows that the
-images build and the running containers answer correctly on a clean machine.
-It is not evidence of model accuracy beyond the saved-model checks, nor of
-production readiness: no image is pushed to a registry, nothing is deployed to
-a public server, and there is no continuous deployment.
 
 % ---------------------------------------------------------------------------
 \section{Results}
@@ -497,14 +420,133 @@ recommends escalation, and shows the DoS guidance marked \emph{low confidence
 (34\%)}. Without the disagreement rule, this correctly detected attack would
 have received no guidance.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{app_advisory.png}
+\includegraphics[width=0.72\textwidth]{app_advisory.png}
 \caption{Advisory panel for a DoS prediction: the no-automated-action notice,
 general first steps, the family's \emph{act now} and \emph{prevent in future}
 steps with their sources, the draft label, and references.}
 \label{fig:advisory}
-\end{figure}
+\end{figure*}
+
+% ---------------------------------------------------------------------------
+\section{System Architecture, DevOps Pipeline \& Reproducibility}
+\label{sec:deploy}
+
+\subsection{Architecture}
+The models are served by a multi-service web platform
+(Table~\ref{tab:deploy}). An Angular single-page application provides
+registration and sign-in, a catalogue of 200 KDDTest+ records (40 per family),
+a form for the 34 model inputs, and the user's saved results. All requests go
+to a PHP~8.4 REST API built with the Slim framework. The PHP tier manages
+accounts and sessions, serves the catalogue, forwards each classification to
+the inference service and stores the result in a MariaDB database. The
+inference service is a Flask API that loads both model bundles once at
+start-up, validates the 34 inputs against a generated schema, and returns the
+binary prediction, the family prediction and the advisory block as JSON. Only
+the PHP backend calls it. Keeping business logic and inference apart means that
+the research code path is the same one used in evaluation.
+
+In normal use an nginx server delivers the Angular application and forwards
+requests under \texttt{/api/} to PHP, so the browser talks to one origin. The
+PHP API also implements cross-origin resource sharing for a configured list of
+origins. Passwords are stored as bcrypt hashes and session tokens as SHA-256
+hashes, and each user can read only their own results.
+
+\begin{table}[t]
+\centering
+\caption{Containers (Docker Compose). Memory was measured on an idle
+development machine.}
+\label{tab:deploy}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.19\linewidth}p{0.45\linewidth}rr}
+\toprule
+Service & Contents & Image & Memory \\
+\midrule
+frontend     & Angular build served by nginx & 102~MB & 11~MB \\
+backend-php  & PHP~8.4, Slim, Apache         & 726~MB & 29~MB \\
+ml-service   & Python~3.12, Flask, both models & 701~MB & 226~MB \\
+db           & MariaDB~11.4                  & 456~MB & 90~MB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Containers}
+Each tier has its own Dockerfile and \texttt{.dockerignore}. The frontend and
+PHP images use multi-stage builds, so Composer, Node and the test packages do not
+reach the final image. The inference image pins scikit-learn~1.9.1, the version
+the models were saved with, because pickled models are not guaranteed to load
+under other versions, and it runs as a non-root user. Images carry a version
+tag (\texttt{v1.0.0}) and \texttt{latest}. One command,
+\texttt{docker compose up -d --build}, starts all services on a dedicated
+bridge network. Health checks order the start-up: PHP waits for the database
+and the loaded models, and the frontend waits for PHP. All settings, including
+credentials, come from an environment file that is not committed.
+
+\subsection{Continuous integration}
+Four GitHub Actions workflows are used. The \emph{backend} workflow runs only
+when the PHP code changes: it installs dependencies with Composer, checks
+syntax, runs PHPStan and 19 PHPUnit tests, and archives the build. The
+\emph{frontend} workflow runs only when the Angular code changes: it runs
+ESLint, a type check and six unit tests, and builds the production bundle.
+Because they are separate workflows with separate path filters, a failure in
+one is not reported on the other. A third workflow covers the research code; its
+64 tests include reproducing the binary and family confusion matrices on all
+22{,}544 KDDTest+ records through the deployed inference code.
+
+The fourth, \emph{integration} workflow is a quality gate. It starts every
+container with Docker Compose and runs seven tests with Playwright. These check
+communication between all tiers, the cross-origin policy, the models' answers
+for a known normal and a known \texttt{neptune} record, and two complete user
+journeys in a browser. The deployment jobs depend on this job, so a failing test
+blocks them. Table~\ref{tab:ci} gives the durations of one passing run.
+
+\begin{table}[t]
+\centering
+\caption{Duration of one passing run on GitHub-hosted runners}
+\label{tab:ci}
+\begin{tabular}{lr}
+\toprule
+Workflow & Time (s) \\
+\midrule
+PHP backend CI & 25 \\
+Frontend CI & 29 \\
+ML service CI & 45 \\
+Integration and E2E quality gate & 152 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Configuration management with Ansible}
+An Ansible playbook installs and verifies the same diagnostic packages
+(\texttt{htop}, \texttt{curl} and \texttt{net-tools}) in all four containers
+through the Docker connection plugin. The containers mix Debian, Ubuntu and
+Alpine, and most contain no Python interpreter, which Ansible's package modules
+require. The playbook therefore uses raw commands and implements idempotency
+explicitly: it installs packages only when a command is missing. The first run
+changed all four containers and the second changed none; the integration
+workflow repeats this check on every run.
+
+\subsection{Cloud deployment}
+A setup script prepares an Ubuntu instance on Amazon EC2: it installs Docker
+Engine and the Compose plugin, generates the database password, starts the
+stack and runs a smoke test. The security group is designed to admit only SSH
+and HTTP; the PHP, inference and database ports are not public.
+\pending{To be completed after the EC2 deployment: region, instance type,
+deployment time, memory use and public response time.}
+
+\subsection{Verification and limits}
+On the development machine, 100 consecutive classifications sent through nginx,
+PHP, both models and the database took a median of 125~ms and a 95th percentile
+of 137~ms. This is a single-user measurement, not a load test. The first
+execution of the integration workflow failed because one browser test typed into
+a form before the application had connected its fields. The test was
+corrected. Passing pipelines show that the
+system builds, starts and answers correctly on a clean machine. They are not
+evidence of detection quality beyond the results in this paper.
+
+Code, data, models and results are available at
+\url{https://github.com/yaan-a/nslkdd-intrusion-detection}.
 
 % ---------------------------------------------------------------------------
 \section{Discussion and Limitations}
