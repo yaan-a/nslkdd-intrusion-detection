@@ -1,0 +1,160 @@
+name: Integration and E2E quality gate
+
+# Pipeline 3: starts the whole platform with Docker Compose and tests it as a
+# user would. The deploy jobs need the e2e job, so a failing check blocks them.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: Full stack with Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env with a throwaway password
+        run: sed "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/" .env.example > .env
+
+      - name: Validate compose.yaml
+        run: docker compose config --quiet
+
+      - name: Build and start every container
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Show container status
+        run: docker compose ps
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run integration and E2E tests
+        working-directory: e2e
+        run: npm test
+
+      - name: Configure the containers with Ansible
+        run: bash ansible/run.sh
+
+      - name: Check that a second Ansible run changes nothing
+        run: |
+          bash ansible/run.sh | tee ansible-second-run.log
+          ! grep -E 'changed=[1-9]' ansible-second-run.log
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            ansible-second-run.log
+
+      - name: Save the tested images for deployment
+        if: github.ref == 'refs/heads/main' && vars.EC2_HOST != ''
+        run: docker save $(docker compose config --images | grep '^nslkdd-') | gzip > images.tar.gz
+
+      - name: Upload the tested images
+        if: github.ref == 'refs/heads/main' && vars.EC2_HOST != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: images.tar.gz
+          retention-days: 1
+
+  deploy-ec2:
+    name: Deploy to AWS EC2
+    needs: e2e
+    # Set the repository variable EC2_HOST and the two secrets to enable this.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.EC2_HOST != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: http://${{ vars.EC2_HOST }}
+    env:
+      TARGET: ubuntu@${{ vars.EC2_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+
+      - name: Load the tested images and restart the stack
+        run: |
+          ssh "$TARGET" 'gunzip | sudo docker load' < images.tar.gz
+          scp compose.yaml "$TARGET:nslkdd-intrusion-detection/compose.yaml"
+          ssh "$TARGET" 'cd nslkdd-intrusion-detection && sudo docker compose up -d --no-build --wait --wait-timeout 300 && sudo docker image prune -f'
+
+      - name: Smoke test the public address
+        run: bash scripts/smoke_test.sh "http://${{ vars.EC2_HOST }}"
+
+  deploy-pages:
+    name: Publish the static interface to GitHub Pages
+    needs: e2e
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build Angular for this repository path
+        working-directory: frontend
+        run: |
+          npm ci
+          npx ng build --configuration production --base-href /nslkdd-intrusion-detection/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist/frontend/browser
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,35 +1,91 @@
-# Runs the NSL-KDD intrusion detection stack locally:
-#   frontend  http://localhost:4200   Angular app served by nginx
-#   backend   http://localhost:5000   Flask API (also reached via /api on the frontend)
-# Start:  docker compose up --build        Stop:  docker compose down
-# Different host ports:  $env:FRONTEND_PORT=8080; docker compose up -d
+# The full platform, started with one command:  docker compose up -d --build
+#   frontend     Angular app served by nginx; forwards /api/* to the PHP backend
+#   backend-php  PHP REST API: accounts, record catalogue, saved predictions
+#   ml-service   Flask inference service for the research models (internal only)
+#   db           MariaDB (internal only)
+# All settings come from .env; copy .env.example to .env first.
 name: nslkdd
 
 services:
-  backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    image: nslkdd-backend
-    container_name: nslkdd-backend
-    ports:
-      - "${BACKEND_PORT:-5000}:5000"
+  db:
+    image: mariadb:11.4
+    container_name: nslkdd-db
+    # Small buffer pool: the data is tiny and free-tier EC2 memory is limited.
+    command: ["--innodb-buffer-pool-size=32M", "--performance-schema=OFF"]
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:?copy .env.example to .env}
+      MARIADB_USER: ${DB_USER:?copy .env.example to .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db-data:/var/lib/mysql
     healthcheck:
-      # Healthy only once the models are loaded and /health answers.
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 10
+      start_period: 60s
+    networks: [nslkdd-net]
+    restart: unless-stopped
+
+  ml-service:
+    build:
+      context: ./ml-service
+      tags: ["nslkdd-ml-service:latest"]
+    image: nslkdd-ml-service:${APP_VERSION:-latest}
+    container_name: nslkdd-ml-service
+    environment:
+      NSLKDD_MODEL_PATH: ${ML_MODEL_PATH:-/app/model/nslkdd_model.pkl}
+      NSLKDD_FAMILY_MODEL_PATH: ${ML_FAMILY_MODEL_PATH:-/app/model/nslkdd_family_model.pkl}
+    networks: [nslkdd-net]
+    restart: unless-stopped
+
+  backend-php:
+    build:
+      context: ./backend-php
+      tags: ["nslkdd-backend-php:latest"]
+    image: nslkdd-backend-php:${APP_VERSION:-latest}
+    container_name: nslkdd-backend-php
+    environment:
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:5000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      TOKEN_TTL_HOURS: ${TOKEN_TTL_HOURS:-24}
+    ports:
+      - "${BACKEND_PORT:-8080}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    networks: [nslkdd-net]
     restart: unless-stopped
 
   frontend:
-    build: ./frontend
-    image: nslkdd-frontend
+    build:
+      context: ./frontend
+      tags: ["nslkdd-frontend:latest"]
+    image: nslkdd-frontend:${APP_VERSION:-latest}
     container_name: nslkdd-frontend
+    environment:
+      API_URL: ${API_URL:-/api}
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://backend-php:80}
     ports:
       - "${FRONTEND_PORT:-4200}:80"
     depends_on:
-      backend:
+      backend-php:
         condition: service_healthy
+    networks: [nslkdd-net]
     restart: unless-stopped
+
+networks:
+  nslkdd-net:
+    name: nslkdd-net
+    driver: bridge
+
+volumes:
+  db-data:

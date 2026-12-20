@@ -1,0 +1,63 @@
+name: PHP backend CI
+
+# Pipeline 1: runs only when the PHP backend changes.
+on:
+  push:
+    branches: [main, develop]
+    paths: ["backend-php/**", ".github/workflows/backend-ci.yml"]
+  pull_request:
+    paths: ["backend-php/**", ".github/workflows/backend-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Composer, PHPStan and PHPUnit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-php
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, pdo_sqlite, mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Check PHP syntax (php -l)
+        run: composer lint
+
+      - name: Static analysis (PHPStan)
+        run: composer stan
+
+      - name: Unit and API tests (PHPUnit)
+        run: composer test -- --log-junit junit.xml
+
+      - name: Check dependencies for known vulnerabilities
+        run: composer audit
+
+      - name: Package the production build
+        run: |
+          composer install --no-dev --no-interaction --no-progress --classmap-authoritative
+          tar -czf backend-php.tar.gz bin data public src vendor composer.json composer.lock
+
+      - name: Archive the build and the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-php
+          path: |
+            backend-php/backend-php.tar.gz
+            backend-php/junit.xml
