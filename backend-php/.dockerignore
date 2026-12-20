@@ -1,0 +1,10 @@
+vendor/
+tests/
+.phpunit.cache/
+.git
+.env*
+*.md
+phpstan.neon
+phpunit.xml
+Dockerfile
+.dockerignore
