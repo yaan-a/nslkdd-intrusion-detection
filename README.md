@@ -194,11 +194,39 @@ and `develop` into `main`. Only `main` deploys.
 
 ### EC2
 
-The step-by-step guide, including the security group, is in
-[`deploy/README.md`](deploy/README.md).
+**Live:** <http://13.239.41.50>. Plain HTTP, so use a throwaway password.
+The setup steps are in [`deploy/README.md`](deploy/README.md).
 
-> **Not deployed yet.** The instance details, public URL, security group
-> screenshot and browser screenshot will be added here after deployment.
+| Item | Value |
+| --- | --- |
+| Region | `ap-southeast-2` (Sydney) |
+| Instance | `t3.small`: 2 vCPU, 2 GiB memory, plus 3 GB swap |
+| Image | Ubuntu Server 24.04 LTS (x86) |
+| Storage | 20 GiB gp3 |
+| Software | Docker Engine and the Compose plugin, installed by `deploy/ec2-setup.sh` |
+| Build and start | 140 s for all three images and four containers |
+| Memory in use | 824 MiB of 1.9 GiB, including the operating system |
+| Inbound rules | 22/TCP from one administrator IPv4 address; 80/TCP from anywhere |
+
+Checked from Pakistan against the public address:
+
+- `scripts/smoke_test.sh http://13.239.41.50` passed: page, API, database and both models.
+- 6 of the 7 E2E tests passed, the seventh being skipped: the cross-origin test needs
+  port 8080, which is deliberately closed.
+- Ports 8080, 5000, 3306 and 443 do not answer.
+- Response times: health check median 393 ms; saved prediction median
+  521 ms, 95th percentile 567 ms (50 requests). Locally a prediction takes
+  125 ms, so most of the difference is the distance to Sydney.
+
+| Instance | Security group |
+| --- | --- |
+| ![EC2 instance summary](docs/evidence/aws/ec2-instance-summary.png) | ![Inbound rules](docs/evidence/aws/ec2-security-group.png) |
+| **Live prediction** | **Containers on EC2 and smoke test** |
+| ![Prediction on the live site](docs/evidence/aws/live-prediction.png) | ![docker compose ps on EC2](docs/evidence/aws/ec2-compose-up-smoke-test.png) |
+
+More: [instance details](docs/evidence/aws/ec2-instance-details.png),
+[health check](docs/evidence/aws/live-api-health.png),
+[catalogue in the browser](docs/evidence/aws/live-catalogue.png).
 
 ### Ansible
 
@@ -223,8 +251,10 @@ nslkdd-frontend    : ok=5 changed=1 failed=0    nslkdd-frontend    : ok=4 change
 nslkdd-ml-service  : ok=5 changed=1 failed=0    nslkdd-ml-service  : ok=4 changed=0 failed=0
 ```
 
-Full output: [first run](docs/evidence/ansible-run-1.txt),
-[second run](docs/evidence/ansible-run-2.txt). Packages installed this way last
+Full output locally: [first run](docs/evidence/ansible-run-1.txt),
+[second run](docs/evidence/ansible-run-2.txt). The same result on EC2:
+[first run](docs/evidence/aws/ec2-ansible-first-run.png),
+[second run](docs/evidence/aws/ec2-ansible-second-run.png). Packages installed this way last
 until a container is recreated, so run the playbook again after a deployment.
 
 ## 6. Manuscript
@@ -240,8 +270,8 @@ To edit it in Overleaf, upload `main.tex`, `references.bib` and `figures/`.
 NSL-KDD is an older benchmark and does not represent modern encrypted, cloud or
 IoT traffic. These are benchmark results, not evidence of real-world
 performance. The family model rarely recognises R2L and U2R attacks. The
-guidance is a draft that no security practitioner has reviewed yet. The EC2
-setup serves plain HTTP, so do not reuse a real password on the demo.
+guidance is a draft that no security practitioner has reviewed yet. The live
+site uses plain HTTP, so do not reuse a real password there.
 
 ## Citation and credits
 
