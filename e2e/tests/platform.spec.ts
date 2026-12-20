@@ -67,6 +67,9 @@ test('a user registers, classifies a catalogue record and finds it after signing
 
   await page.goto('/');
   await page.getByRole('link', { name: 'Register' }).click();
+  // Angular fills in the heading when it connects the form fields; typing
+  // before that would be overwritten.
+  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
   await page.getByLabel('Name').fill('E2E User');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
@@ -74,6 +77,7 @@ test('a user registers, classifies a catalogue record and finds it after signing
   await expect(page.getByTestId('user-name')).toHaveText('E2E User');
 
   await expect(page.getByRole('heading', { name: 'Record catalogue' })).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(20);
   await page.getByLabel('Attack type or service').fill('neptune');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.locator('tbody tr').first()).toContainText('neptune');
@@ -87,6 +91,7 @@ test('a user registers, classifies a catalogue record and finds it after signing
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('link', { name: 'My results' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();

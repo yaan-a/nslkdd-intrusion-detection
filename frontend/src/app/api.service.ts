@@ -95,11 +95,14 @@ export class ApiService {
       .pipe(tap(session => this.setSession(session)));
   }
 
+  /** Ends the session here at once, then revokes the token on the server. */
   logout(): void {
-    this.http.post(`${this.baseUrl}/auth/logout`, null).subscribe({
-      next: () => this.setSession(null),
-      error: () => this.setSession(null),
-    });
+    const token = this.token();
+    this.setSession(null);
+    if (token) {
+      const headers = { Authorization: `Bearer ${token}` };
+      this.http.post(`${this.baseUrl}/auth/logout`, null, { headers }).subscribe({ error: () => undefined });
+    }
   }
 
   setSession(session: Session | null): void {

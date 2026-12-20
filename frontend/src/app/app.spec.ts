@@ -78,6 +78,15 @@ describe('App', () => {
     expect(api.user()).toBeNull();
   });
 
+  it('ends the session at once on sign-out and revokes the token', () => {
+    api.setSession(session);
+    api.logout();
+    expect(api.user()).toBeNull();
+    const request = http.expectOne('/api/auth/logout');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer abc');
+    request.flush(null);
+  });
+
   it('marks a wrong binary prediction when the true label is known', async () => {
     const prediction: PredictionResponse = {
       prediction: 'normal', label: 0, probabilities: [0.9, 0.1], threshold: 0.5, warnings: [],
