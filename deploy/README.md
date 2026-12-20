@@ -8,7 +8,7 @@ In the AWS console, choose a region, then **EC2 > Launch instance**:
 | --- | --- |
 | Name | `nslkdd-platform` |
 | Image | Ubuntu Server 24.04 LTS, 64-bit (x86) |
-| Instance type | One marked "Free tier eligible". The running stack uses about 360 MB of memory; 2 GB builds faster than 1 GB |
+| Instance type | One marked "Free tier eligible". `t3.small` (2 GiB) was used; the running stack needs about 360 MB plus the operating system |
 | Key pair | Create one (ED25519, `.pem`). Keep the file private and never commit it |
 | Storage | 20 GB gp3 |
 
